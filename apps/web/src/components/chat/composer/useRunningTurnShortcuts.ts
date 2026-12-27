@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { isCommandPaletteOpen } from "../../../commandPaletteBus";
-import { hasSubmitModifier, resolveGlobalRunningTurnShortcutAction } from "../../../composer-logic";
+import { hasSubmitModifier, isComposingKey, resolveGlobalRunningTurnShortcutAction } from "../../../composer-logic";
 import { isFileEditorFocused } from "../../../lib/fileEditorFocus";
 import { isTerminalFocused } from "../../../lib/terminalFocus";
 import { hasBlockingOverlay, isEditableShortcutTarget, isFloatingLayerOpen } from "./floatingLayers";
@@ -41,7 +41,7 @@ export function useRunningTurnShortcuts({
       const action = resolveGlobalRunningTurnShortcutAction({
         key: event.key,
         defaultPrevented: event.defaultPrevented,
-        isComposing: event.isComposing || event.keyCode === 229,
+        isComposing: isComposingKey(event),
         submitModifier: hasSubmitModifier(event),
         shiftKey: event.shiftKey,
         altKey: event.altKey,

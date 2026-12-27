@@ -1,7 +1,8 @@
 import type { SubmitKey } from "@loop/contracts/settings";
 import {
   hasSubmitModifier,
-  resolveComposerEscapeAction,
+  isComposingKey,
+  shouldComposerEscapeInterrupt,
   shouldSubmitComposerOnEnter,
 } from "../../../composer-logic";
 import { hasBlockingOverlay } from "./floatingLayers";
@@ -35,15 +36,14 @@ export function makeCommandKeyHandler({
   isStashMenuOpen: boolean;
 }) {
   const { activePendingProgress, pendingUserInputs, phase, projectSelectionRequired } = props;
-  const { composerSendState, isComposerApprovalState } = status;
+  const { isComposerApprovalState } = status;
   const { resolveActiveComposerTrigger } = editing;
   const { activeComposerMenuItemRef, composerMenuItemsRef, composerMenuOpenRef } = menu;
   const { nudgeComposerMenuHighlight, onSelectComposerItem } = selection;
   const { interruptFromEscape, submitComposer } = submit;
 
-  /** Escape while the agent is working — see `resolveComposerEscapeAction`. */
-  const handleComposerEscape = (): boolean => {
-    const action = resolveComposerEscapeAction({
+  const handleComposerEscape = (event: KeyboardEvent): boolean => {
+    const interrupts = shouldComposerEscapeInterrupt({
       isRunning: phase === "running",
       hasBlockingOverlay: hasBlockingOverlay({
         isComposerApprovalState,
@@ -53,17 +53,10 @@ export function makeCommandKeyHandler({
         isComposerModelPickerOpen,
         isStashMenuOpen,
       }),
-      hasSendableContent: composerSendState.hasSendableContent,
+      isComposing: isComposingKey(event),
     });
-    if (action === "ignore") return false;
-    if (action === "queue") {
-      // The same path Enter takes, and while a turn is running that path is a
-      // queue — so this lands in the strip above the composer, not on the model.
-      submitComposer();
-      return true;
-    }
-    interruptFromEscape();
-    return true;
+    if (interrupts) interruptFromEscape();
+    return interrupts;
   };
 
   return (
@@ -103,7 +96,7 @@ export function makeCommandKeyHandler({
       return true;
     }
     if (key === "Escape") {
-      return handleComposerEscape();
+      return handleComposerEscape(event);
     }
     return false;
   };
