@@ -8,6 +8,7 @@ import {
   KEY_TAB_COMMAND,
 } from "lexical";
 import { useEffect } from "react";
+import { isComposingKey } from "../../composer-logic";
 
 export type ComposerCommandKey = "ArrowDown" | "ArrowUp" | "Enter" | "Tab" | "Escape";
 
@@ -28,7 +29,7 @@ export function ComposerCommandKeyPlugin(props: {
         return false;
       }
 
-      if (key === "Enter" && (event.isComposing || event.keyCode === 229)) {
+      if (key === "Enter" && isComposingKey(event)) {
         event.stopPropagation();
         return true;
       }

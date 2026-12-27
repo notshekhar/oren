@@ -146,7 +146,7 @@ export interface ChatComposerProps {
   onSend: (e?: { preventDefault: () => void }) => void;
   onInterrupt: () => void;
   /**
-   * Escape on an empty composer mid-turn: stop the turn and send what is
+   * Escape mid-turn: stop the turn and send what is
    * queued next. Falls back to `onInterrupt` when omitted.
    */
   onEscapeInterrupt?: () => void;

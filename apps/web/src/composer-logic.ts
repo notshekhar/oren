@@ -43,30 +43,23 @@ export function hasSubmitModifier(event: { metaKey: boolean; ctrlKey: boolean })
   return mac ? event.metaKey : event.ctrlKey;
 }
 
-/**
- * What Escape means in the composer while the agent is working.
- *
- * The terminal's Escape aborts the turn outright. Here it reads what is in the
- * box first: a message you have just typed is something you want the agent to
- * get to next, not a reason to kill what it is doing — so Escape parks it, and
- * only aborts when there is nothing to park. One key covers both halves of
- * "stop what you're doing".
- *
- * `"ignore"` means Escape belongs to something else on screen — a picker, an
- * approval prompt, the question panel — and must be left alone to close it.
- */
-export type ComposerEscapeAction = "queue" | "interrupt" | "ignore";
+/** Whether an input method owns the key. Some browsers drop `isComposing` and leave only its key code, 229. */
+export function isComposingKey(event: { isComposing: boolean; keyCode: number }): boolean {
+  return event.isComposing || event.keyCode === 229;
+}
 
-export function resolveComposerEscapeAction(input: {
-  /** The session is mid-turn. Escape has no new meaning when it is not. */
+/**
+ * Whether Escape in the composer stops the running turn. What is typed there
+ * makes no difference and stays where it is: sending it is Enter's job.
+ */
+export function shouldComposerEscapeInterrupt(input: {
   isRunning: boolean;
-  /** Something in front of the composer already owns Escape. */
+  /** A picker, an approval or a question in front of the composer closes on Escape itself. */
   hasBlockingOverlay: boolean;
-  /** There is a message worth parking. */
-  hasSendableContent: boolean;
-}): ComposerEscapeAction {
-  if (!input.isRunning || input.hasBlockingOverlay) return "ignore";
-  return input.hasSendableContent ? "queue" : "interrupt";
+  /** An input method is composing: Escape cancels its suggestion. */
+  isComposing: boolean;
+}): boolean {
+  return input.isRunning && !input.hasBlockingOverlay && !input.isComposing;
 }
 
 export type GlobalRunningTurnShortcutAction = "interrupt" | "send-queued" | "ignore";

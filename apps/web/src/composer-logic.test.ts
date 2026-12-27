@@ -8,8 +8,8 @@ import {
   isCollapsedCursorAdjacentToInlineToken,
   parseStandaloneComposerSlashCommand,
   replaceTextRange,
-  resolveComposerEscapeAction,
   resolveGlobalRunningTurnShortcutAction,
+  shouldComposerEscapeInterrupt,
   shouldSubmitComposerOnEnter,
 } from "./composer-logic";
 
@@ -395,35 +395,23 @@ describe("parseStandaloneComposerSlashCommand", () => {
   });
 });
 
-describe("resolveComposerEscapeAction", () => {
-  const base = { isRunning: true, hasBlockingOverlay: false, hasSendableContent: false };
+describe("shouldComposerEscapeInterrupt", () => {
+  const base = { isRunning: true, hasBlockingOverlay: false, isComposing: false };
 
-  it("parks what you typed instead of killing the turn", () => {
-    // A message just typed is something you want the agent to get to next.
-    // Aborting on it would throw away both the turn AND the intent.
-    expect(resolveComposerEscapeAction({ ...base, hasSendableContent: true })).toBe("queue");
-  });
-
-  it("aborts when there is nothing to park", () => {
-    expect(resolveComposerEscapeAction(base)).toBe("interrupt");
+  it("stops the running turn", () => {
+    expect(shouldComposerEscapeInterrupt(base)).toBe(true);
   });
 
   it("does nothing when the agent is idle", () => {
-    // Escape belongs to the editor then — clearing a selection, blurring — and
-    // there is no turn to stop.
-    expect(resolveComposerEscapeAction({ ...base, isRunning: false })).toBe("ignore");
-    expect(
-      resolveComposerEscapeAction({ ...base, isRunning: false, hasSendableContent: true }),
-    ).toBe("ignore");
+    expect(shouldComposerEscapeInterrupt({ ...base, isRunning: false })).toBe(false);
   });
 
   it("yields to anything in front of the composer", () => {
-    // A model picker, an approval prompt or the question panel each close on
-    // Escape. Stealing it would strand the user inside the overlay.
-    expect(resolveComposerEscapeAction({ ...base, hasBlockingOverlay: true })).toBe("ignore");
-    expect(
-      resolveComposerEscapeAction({ ...base, hasBlockingOverlay: true, hasSendableContent: true }),
-    ).toBe("ignore");
+    expect(shouldComposerEscapeInterrupt({ ...base, hasBlockingOverlay: true })).toBe(false);
+  });
+
+  it("leaves Escape to an input method that is composing", () => {
+    expect(shouldComposerEscapeInterrupt({ ...base, isComposing: true })).toBe(false);
   });
 });
 
