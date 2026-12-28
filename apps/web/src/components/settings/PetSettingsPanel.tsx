@@ -105,7 +105,7 @@ function PetSection({ settings, change, surprise, drawSurfaces, isDevBuild, canH
       />
       <SettingsRow
         title="Your own floors and boxes"
-        description="Draw a line on the screen, and they can stand on it. Draw a box and put one in: it stays there until you take it out."
+        description="Floors, stairs, towers and boxes, of wood, stone, clouds or candy. Put one in a box: it stays there until you take it out."
         control={<Button size="sm" variant="outline" disabled={isOff || isBusy} onClick={drawSurfaces}>Draw</Button>}
       />
       {isDevBuild ? (

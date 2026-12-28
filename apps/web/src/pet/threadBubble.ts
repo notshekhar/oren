@@ -1,5 +1,5 @@
 /** What the pet says about your threads: a small bubble over its head that goes where it goes. The engine knows no threads; for a pet they are something that keeps you busy, or news. */
-import { HEAD, type At, type Mood, type News, type Pet, type PetLife, UP, add, clamp } from "pet-engine";
+import { HEAD, type At, type Mood, type News, type Pet, type PetLife, type PetScreen, UP, add, clamp } from "pet-engine";
 import type { PageExtra } from "pet-engine/desktop/page";
 
 import "./threadBubble.css";
@@ -17,11 +17,12 @@ const UNFOLDED_FOR = 6000;
 const OVER_HEAD = 21;
 /** At the top of the screen there is no room for it there, and it goes this many cm below. */
 const UNDER_HEAD = 34;
-/** From the edges of the screen, in points. */
+/** From the edges of its screen, in points. */
 const MARGIN = 8;
 
 export class ThreadBubble implements PageExtra {
-  readonly #box = document.createElement("div");
+  /** The page keeps it on the screen that the first pet is on. */
+  readonly element = document.createElement("div");
   readonly #label = document.createElement("b");
   readonly #title = document.createElement("span");
   readonly #lines = new Lines();
@@ -33,9 +34,8 @@ export class ThreadBubble implements PageExtra {
 
   constructor(openThread: (sessionId: string) => void) {
     this.#openThread = openThread;
-    this.#box.id = "bubble";
-    this.#box.append(document.createElement("i"), this.#label, this.#title);
-    document.body.append(this.#box);
+    this.element.id = "bubble";
+    this.element.append(document.createElement("i"), this.#label, this.#title);
   }
 
   hear(message: unknown, life: PetLife | null): void {
@@ -59,7 +59,7 @@ export class ThreadBubble implements PageExtra {
   }
 
   /** `isAsked`: the pointer is on the pet. */
-  update(life: PetLife, width: number, isAsked: boolean): void {
+  update(life: PetLife, screen: PetScreen, isAsked: boolean): void {
     const now = performance.now();
     const line = this.#lines.at(now);
     if (line !== this.#shown) {
@@ -67,29 +67,29 @@ export class ThreadBubble implements PageExtra {
       this.#foldsAt = now + UNFOLDED_FOR;
       if (line) this.#write(line);
     }
-    this.#box.dataset["shown"] = String(line !== null);
+    this.element.dataset["shown"] = String(line !== null);
     // What waits for the person stays in full.
-    this.#box.dataset["folded"] = String(line?.look === "working" && now > this.#foldsAt && !isAsked);
-    if (line) this.#follow(life, width);
+    this.element.dataset["folded"] = String(line?.look === "working" && now > this.#foldsAt && !isAsked);
+    if (line) this.#follow(life, screen);
   }
 
   #write({ look, label, title }: Line): void {
-    this.#box.dataset["look"] = look;
+    this.element.dataset["look"] = look;
     this.#label.textContent = label;
     this.#title.textContent = title;
   }
 
-  #follow(life: PetLife, width: number): void {
+  #follow(life: PetLife, screen: PetScreen): void {
     const head = life.pet.joints[HEAD]!;
     const [x, over] = life.onPage(add(head, UP, OVER_HEAD * life.pet.size));
     const [, under] = life.onPage(add(head, UP, -UNDER_HEAD * life.pet.size));
-    const { offsetWidth: across, offsetHeight: tall } = this.#box;
-    const left = clamp(x - across / 2, MARGIN, Math.max(MARGIN, width - across - MARGIN));
-    const isUnder = over - tall < MARGIN;
+    const { offsetWidth: across, offsetHeight: tall } = this.element;
+    const left = clamp(x - across / 2, screen.x + MARGIN, Math.max(screen.x + MARGIN, screen.x + screen.width - across - MARGIN));
+    const isUnder = over - tall < screen.y + MARGIN;
     this.#place = { x: left, y: isUnder ? under : over - tall, width: across, height: tall };
-    this.#box.dataset["under"] = String(isUnder);
-    this.#box.style.transform = `translate(${left}px, ${this.#place.y}px)`;
-    this.#box.style.setProperty("--tip", `${x - left}px`);
+    this.element.dataset["under"] = String(isUnder);
+    this.element.style.transform = `translate(${left}px, ${this.#place.y}px)`;
+    this.element.style.setProperty("--tip", `${x - left}px`);
   }
 
   isAt([x, y]: At): boolean {
