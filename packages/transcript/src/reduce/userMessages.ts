@@ -15,12 +15,15 @@ const userQueued: EventHandler = (transcript, { record }, at) => {
     if (queued.some((item) => item.id === id)) return transcript;
     const agent = typeof record.agent === "string" && record.agent ? record.agent : undefined;
     const images = imagePathsIn(record.images);
+    const text = String(record.text ?? "");
+    const team = teamPartOf(record.team as Parameters<typeof teamPartOf>[0], text);
     const item = {
         id,
-        text: String(record.text ?? ""),
+        text,
         createdAt: typeof record.ts === "number" ? record.ts : at,
         ...(agent ? { agent } : {}),
         ...(images.length > 0 ? { images } : {}),
+        ...(team ? { team } : {}),
     };
     return { ...transcript, queued: [...queued, item] };
 };

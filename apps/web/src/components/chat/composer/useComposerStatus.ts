@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { isTaskListFinished } from "../../../session-logic";
 import { deriveComposerSendState } from "../../ChatView.logic";
+import { countQueued } from "./countQueued";
 import type { ChatComposerProps } from "./types";
 import type { ComposerDraft } from "./useComposerDraft";
 import type { ComposerModel } from "./useComposerModel";
@@ -14,10 +15,9 @@ export function useComposerStatus(
   const { activePendingProgress, activePlan, activeThread, pendingUserInputs } = props;
   const { activePendingIsResponding, activePendingResolvedAnswers } = props;
   const { noProviderAvailable } = model;
-  // Messages sent mid-turn that the agent has not taken in yet.
   const queuedCount = useMemo(
-    () => activeThread?.messages.filter((message) => message.queued === true).length ?? 0,
-    [activeThread?.messages],
+    () => (activeThread ? countQueued(activeThread) : 0),
+    [activeThread?.messages, activeThread?.activities],
   );
   const composerSendState = useComposerSendState(draft);
 

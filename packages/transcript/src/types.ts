@@ -294,6 +294,8 @@ export interface TranscriptQueued {
     readonly agent?: string;
     /** Files of the images sent with it. */
     readonly images?: readonly string[];
+    /** Sent by another thread, not typed: drawn as that thread's card while it waits, too. */
+    readonly team?: TeamPart;
 }
 
 /** The agent's context window: tokens in it now, and its size when known. */

@@ -111,6 +111,8 @@ export interface LoopTeamEntry {
     readonly text: string;
     readonly ts: number;
   }>;
+  /** Waiting: the agent has not read it yet. */
+  readonly queued?: boolean;
 }
 
 interface LoopCarrier {
@@ -303,5 +305,6 @@ export function loopTeamOf(entry: LoopCarrier): LoopTeamEntry | null {
     ...(typeof team.title === "string" ? { title: team.title } : {}),
     ...(typeof team.text === "string" ? { text: team.text } : {}),
     ...(mail ? { mail } : {}),
+    ...(team.queued === true ? { queued: true } : {}),
   };
 }

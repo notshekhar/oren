@@ -1,4 +1,5 @@
 import type { TimelineEntry } from "../../../session-logic";
+import { loopTeamOf } from "../../loop/loopEntry";
 
 /**
  * What the turn is doing, in the terminal's own words.
@@ -13,6 +14,8 @@ export function deriveWorkingLabel(entries: ReadonlyArray<TimelineEntry>): strin
   for (let index = entries.length - 1; index >= 0; index -= 1) {
     const entry = entries[index];
     if (!entry || entry.kind !== "work") continue;
+    // Waiting below the work: it says nothing of what the turn is doing.
+    if (loopTeamOf(entry.entry)?.queued) continue;
     const tool = (entry.entry as { loop?: { tool?: { name?: unknown; isPartial?: unknown } } }).loop
       ?.tool;
     if (!tool || typeof tool.name !== "string") return undefined;

@@ -12,7 +12,7 @@
  */
 import type { EnvironmentId, ScopedThreadRef } from "@loop/contracts";
 import { Link } from "@tanstack/react-router";
-import { ArrowUpRightIcon, CircleCheckIcon, MailIcon, NetworkIcon, RefreshCwIcon } from "lucide-react";
+import { ArrowUpRightIcon, CircleCheckIcon, ClockIcon, MailIcon, NetworkIcon, RefreshCwIcon } from "lucide-react";
 import { memo, useState } from "react";
 
 import { cn } from "../../lib/utils";
@@ -101,19 +101,22 @@ function Card({
   kind,
   from,
   text,
+  queued,
   cwd,
   threadRef,
 }: {
   kind: CardKind;
   from: LoopTeamPeer | undefined;
   text: string;
+  /** Waiting for the agent: faded, with the clock your own waiting messages wear. */
+  queued: boolean;
   cwd: string | undefined;
   threadRef: ScopedThreadRef | null;
 }) {
   const look = CARD_LOOK[kind];
   const Icon = look.icon;
   return (
-    <div className="my-1.5 overflow-hidden rounded-xl border border-border bg-card/60">
+    <div className={cn("my-1.5 overflow-hidden rounded-xl border border-border bg-card/60", queued && "opacity-55")}>
       <div className="flex min-w-0 items-center gap-2 px-3 pt-2.5 pb-1">
         <span
           className={cn(
@@ -127,6 +130,15 @@ function Card({
         {from ? (
           <span className="flex min-w-0 items-center gap-1.5 text-[12px] text-muted-foreground">
             from <SenderLink environmentId={threadRef?.environmentId} from={from} />
+          </span>
+        ) : null}
+        {queued ? (
+          <span
+            className="ms-auto inline-flex shrink-0 items-center gap-1 text-[11px] text-muted-foreground"
+            title="Queued — the agent reads it at its next step"
+          >
+            <ClockIcon aria-hidden className="size-3" />
+            Queued
           </span>
         ) : null}
       </div>
@@ -149,8 +161,9 @@ export const ThreadMailCard = memo(function ThreadMailCard({
   /** Where relative file links in the text resolve from. */
   cwd: string | undefined;
 }) {
+  const queued = team.queued === true;
   if (team.kind === "spawn") {
-    return <Card cwd={cwd} from={team.from} kind="brief" text={team.text ?? ""} threadRef={threadRef} />;
+    return <Card cwd={cwd} from={team.from} kind="brief" queued={queued} text={team.text ?? ""} threadRef={threadRef} />;
   }
   return (
     <div className="py-px">
@@ -160,6 +173,7 @@ export const ThreadMailCard = memo(function ThreadMailCard({
           from={mail.from}
           key={`${mail.id}-${mail.ts}`}
           kind={mail.kind}
+          queued={queued}
           text={mail.text}
           threadRef={threadRef}
         />
