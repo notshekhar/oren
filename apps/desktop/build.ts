@@ -37,10 +37,16 @@ const webDist = join(here, "..", "web", "dist");
  */
 const EXTERNAL = ["electron", "original-fs", "node-pty"];
 
+/**
+ * What a build for trying things out leaves out, by name (scripts/run-local.sh): "ears" need Zig, and without them the pets
+ * hear nothing; "tailnet" needs Go, and without it there are no other machines. A release has both.
+ */
+const LEFT_OUT = new Set((process.env["OREN_LEAVE_OUT"] ?? "").split(",").filter(Boolean));
+
 /** src/window/systemNotification.ts and pet-engine load these. */
 const NODE_ADDONS: readonly NodeAddon[] = [
   { name: "notify", folder: join(here, "native"), frameworks: ["Foundation", "UserNotifications"] },
-  ...petAddons(),
+  ...petAddons().filter(({ name }) => !LEFT_OUT.has(name)),
 ];
 
 async function exists(path: string): Promise<boolean> {
@@ -101,7 +107,7 @@ if (process.platform === "darwin") {
 }
 
 // oren's own Tailscale (src/machines/tailnet.ts). Packaging replaces it with the target's.
-await compileTailnet(join(dist, "native"), hostTarget());
+if (!LEFT_OUT.has("tailnet")) await compileTailnet(join(dist, "native"), hostTarget());
 
 // The window icon for Linux and Windows. macOS reads the bundle's .icns
 // instead; on the other two an absent icon is the default Electron diamond.

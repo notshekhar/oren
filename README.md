@@ -127,6 +127,11 @@ bun run test         # typecheck + every test
 bun run package      # package for this machine → apps/desktop/release/
 ```
 
+To try animals that [pet-engine](https://github.com/notshekhar/pet-engine) has not
+released yet, put a copy of it beside this folder and start oren with
+`scripts/run-local.sh`. It has a home of its own, `~/.oren-local`, and needs neither
+Go nor Zig.
+
 `bun run test` is the real typecheck — the bundlers only transpile. Don't run
 a bare `bun test` at the root: the web app's tests are vitest-only and hang
 under it.
