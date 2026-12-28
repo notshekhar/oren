@@ -11,6 +11,7 @@ import { contextBridge, ipcRenderer, webFrame, webUtils } from "electron";
 import { petBridge } from "pet-engine/desktop/bridge";
 
 import { TERMINAL_PORT_CHANNEL } from "./hostProtocol.js";
+import type { DroppedImage } from "./ipc/droppedImage.js";
 import type { OrenPicture } from "./onboarding/picture.js";
 import { OPEN_THREAD_CHANNEL } from "./pet/channels.js";
 import { DEV_BUILD_FLAG } from "./window/devBuild.js";
@@ -160,6 +161,8 @@ contextBridge.exposeInMainWorld("loop", {
     },
     /** The paths of files copied in Finder / Explorer. */
     clipboardPaths: (): Promise<string[]> => ipcRenderer.invoke("loop:clipboard.filePaths"),
+    /** A picture dragged out of a web page, by its address; null when it could not be had. */
+    fetchImage: (url: string): Promise<DroppedImage | null> => ipcRenderer.invoke("loop:drop.fetchImage", url),
   },
   call(method: string, params: unknown, cwd: string | undefined): Promise<unknown> {
     // `cwd` rides as a parameter rather than picking a process: one core

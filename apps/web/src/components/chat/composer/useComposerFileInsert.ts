@@ -6,8 +6,10 @@ import {
   isAttachableFileKind,
   type ModelAttachmentSupport,
 } from "../../../loop/modelAttachments";
-import { pickFiles, useWindowFileDrop } from "../composerFiles";
-import { pathsForAgent, reportFileProblem } from "./pathsForAgent";
+import { useComposerDrops } from "../composerDrops";
+import { pickFiles } from "../composerFiles";
+import { type DroppedContent, fetchDroppedImage } from "../droppedContent";
+import { pathsForAgent, reportFileProblem, whileShowing } from "./pathsForAgent";
 import type { ChatComposerProps } from "./types";
 import type { ComposerImages } from "./useComposerImages";
 import type { ComposerPromptEditing } from "./useComposerPromptEditing";
@@ -26,15 +28,16 @@ export function useComposerFileInsert({
   images: ComposerImages;
   attachFromPickerRef: RefObject<() => void>;
 }) {
-  const { environmentId, focusComposer, promptRef } = props;
-  const { applyPromptReplacement, readComposerSnapshot } = editing;
+  const { environmentId, promptRef } = props;
+  const { applyPromptReplacement, insertComposerTextAtEnd, readComposerSnapshot } = editing;
   const machine = useMachine(environmentId);
 
-  const insertPaths = (paths: readonly string[]) => {
+  /** Set apart from the words around it, at the cursor. */
+  const insertText = (inserted: string) => {
     const at = Math.min(readComposerSnapshot().expandedCursor, promptRef.current.length);
     const before = promptRef.current.slice(0, at);
     const after = promptRef.current.slice(at);
-    const text = `${before.length > 0 && !/\s$/.test(before) ? " " : ""}${pathsAsText(paths)}${/^\s/.test(after) ? "" : " "}`;
+    const text = `${before.length > 0 && !/\s$/.test(before) ? " " : ""}${inserted}${/^\s/.test(after) ? "" : " "}`;
     applyPromptReplacement(at, at, text);
   };
 
@@ -52,7 +55,7 @@ export function useComposerFileInsert({
     }
     if (images.length > 0) await addComposerImages(images);
     const readable = await pathsForAgent(paths, machine);
-    if (readable && readable.length > 0) insertPaths(readable);
+    if (readable && readable.length > 0) insertText(pathsAsText(readable));
   };
 
   const onComposerPaste = (event: ClipboardEvent<HTMLElement>) => {
@@ -67,15 +70,30 @@ export function useComposerFileInsert({
     void clipboardFilePaths().then((copiedPaths) => insertFiles(files, copiedPaths));
   };
 
-  // Dropped or picked files go in at the input's cursor, as pasted ones do.
-  const insertFilesAtCursor = (files: File[]) => {
-    if (files.length === 0) return;
-    focusComposer();
-    requestAnimationFrame(() => void insertFiles(files, []));
+  // Dropped and picked files go in at the input's cursor, as pasted ones do.
+  const insertChosenFiles = (files: File[]) => void insertFiles(files, []);
+
+  const insertMention = (mention: string) => {
+    if (mention === "") return;
+    if (insertComposerTextAtEnd(`${mention} `, { ensureLeadingBoundary: true })) return;
+    reportFileProblem("Unable to add to chat", "The input is busy; try again once it is ready.");
   };
-  useWindowFileDrop(insertFilesAtCursor);
+
+  const insertContent = async ({ imageUrl, text }: DroppedContent) => {
+    const image = imageUrl
+      ? await whileShowing("Getting the image…", () => fetchDroppedImage(imageUrl, attachmentSupport))
+      : null;
+    if (image) await addComposerImages([image]);
+    else if (text) insertText(text);
+    else reportFileProblem("Couldn't add this", "There was no image or text in it that oren can use.");
+  };
+
+  useComposerDrops(
+    { onFiles: insertChosenFiles, onMention: insertMention, onContent: (content) => void insertContent(content) },
+    !props.readOnlyRow,
+  );
   useEffect(() => {
-    attachFromPickerRef.current = () => void pickFiles().then(insertFilesAtCursor);
+    attachFromPickerRef.current = () => void pickFiles().then(insertChosenFiles);
   });
 
   return onComposerPaste;

@@ -16,7 +16,7 @@ import type { ComposerPartsProps } from "./composerParts";
 
 /** The conversation's last row: what the agent waits on, and what you are writing. */
 export function ComposerInputRow({ composer }: ComposerPartsProps) {
-  const { props, model, mentionDrop } = composer;
+  const { props, model } = composer;
   if (props.readOnlyRow) {
     return (
       <div
@@ -41,10 +41,6 @@ export function ComposerInputRow({ composer }: ComposerPartsProps) {
         composerProviderState.composerFrameClassName,
       )}
       style={READING_COLUMN.style}
-      onDragEnterCapture={mentionDrop.onDragEnter}
-      onDragOverCapture={mentionDrop.onDragOver}
-      onDragLeaveCapture={mentionDrop.onDragLeave}
-      onDropCapture={mentionDrop.onDrop}
     >
       {/* What the agent is waiting on you for, answered in place above the input. */}
       <PromptCards sessionId={choicesThreadId ? loopSessionIdFor(choicesThreadId) : null} />

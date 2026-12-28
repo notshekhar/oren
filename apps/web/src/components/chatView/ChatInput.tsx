@@ -91,7 +91,6 @@ export function ChatInput({
     promptRef,
     composerImagesRef,
     composerElementContextsRef,
-    focusComposer,
     scheduleComposerFocus,
   } = composer;
   const { setThreadError } = errors;
@@ -196,7 +195,6 @@ export function ChatInput({
       onProviderModelSelect={onProviderModelSelect}
       getModelDisabledReason={getModelDisabledReason}
       togglePlanSidebar={togglePlanSidebar}
-      focusComposer={focusComposer}
       scheduleComposerFocus={scheduleComposerFocus}
       setThreadError={setThreadError}
       onExpandImage={onExpandTimelineImage}

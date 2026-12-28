@@ -6,7 +6,6 @@ import type { ComposerDraft } from "./useComposerDraft";
 import type { ComposerFooterLayout } from "./useComposerFooterLayout";
 import type { ComposerInputState } from "./useComposerInputState";
 import type { ComposerMenuSelection } from "./useComposerMenuSelection";
-import type { ComposerMentionDrop } from "./useComposerMentionDrop";
 import type { ComposerModel } from "./useComposerModel";
 import type { ComposerPromptEditing } from "./useComposerPromptEditing";
 import type { ComposerStatus } from "./useComposerStatus";
@@ -25,7 +24,6 @@ export interface ComposerParts {
   selection: ComposerMenuSelection;
   stash: PromptStash;
   mobile: MobileComposer;
-  mentionDrop: ComposerMentionDrop;
   footerLayout: ComposerFooterLayout;
   /** On a phone the answer's buttons sit in the input row, in place of the footer. */
   showMobilePendingAnswerActions: boolean;

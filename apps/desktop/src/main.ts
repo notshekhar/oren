@@ -42,6 +42,7 @@ import { tailnetName } from "./machines/tailnetName.js";
 import { createOrenMcpHost } from "./mcp/launch.js";
 import { removeDeadSockets } from "./mcp/sockets.js";
 import { clipboardFilePaths } from "./ipc/clipboardFiles.js";
+import { fetchDroppedImage } from "./ipc/droppedImage.js";
 import { KeepAwake, type SessionStatus } from "./keepAwake.js";
 import { Skills } from "./skills/index.js";
 import { connectOnboarding } from "./onboarding/bridge.js";
@@ -308,6 +309,7 @@ app.whenReady().then(() => {
   ipcMain.handle("loop:window.isFocused", () => mainWindow.isFocused());
   // Files copied in Finder / Explorer, so a paste can put their paths in.
   ipcMain.handle("loop:clipboard.filePaths", () => clipboardFilePaths());
+  ipcMain.handle("loop:drop.fetchImage", (_event, url: string) => fetchDroppedImage(url));
 
   connectOnboarding({ onboarding, mainWindow, store });
 

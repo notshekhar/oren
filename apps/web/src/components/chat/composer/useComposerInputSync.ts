@@ -9,7 +9,6 @@ import {
 import type { ChatComposerProps } from "./types";
 import type { ComposerDraft } from "./useComposerDraft";
 import type { ComposerInputState } from "./useComposerInputState";
-import type { ComposerDragState } from "./useComposerMentionDrop";
 import type { ComposerStatus } from "./useComposerStatus";
 
 /** The parent sends from these refs, so they follow the draft. */
@@ -97,30 +96,24 @@ export function usePendingAnswerSync(
   ]);
 }
 
-/** Another thread or draft starts with the caret at the end and nothing half-dragged. */
+/** Another thread or draft starts with the caret at the end. */
 export function useResetOnThreadChange(
   props: Pick<ChatComposerProps, "activeThreadId" | "draftId" | "promptRef">,
   input: ComposerInputState,
-  drag: ComposerDragState,
 ): void {
   const { activeThreadId, draftId, promptRef } = props;
   const { setComposerCursor, setComposerHighlightedItemId, setComposerTrigger } = input;
-  const { dragDepthRef, setIsDragOverComposer } = drag;
 
   useEffect(() => {
     setComposerHighlightedItemId(null);
     setComposerCursor(collapseExpandedComposerCursor(promptRef.current, promptRef.current.length));
     setComposerTrigger(detectComposerTrigger(promptRef.current, promptRef.current.length));
-    dragDepthRef.current = 0;
-    setIsDragOverComposer(false);
   }, [
     draftId,
     activeThreadId,
     promptRef,
-    dragDepthRef,
     setComposerCursor,
     setComposerHighlightedItemId,
     setComposerTrigger,
-    setIsDragOverComposer,
   ]);
 }

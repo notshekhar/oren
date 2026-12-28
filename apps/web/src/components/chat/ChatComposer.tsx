@@ -19,7 +19,6 @@ import {
   useSyncDraftRefs,
 } from "./composer/useComposerInputSync";
 import { useComposerInputState } from "./composer/useComposerInputState";
-import { useComposerDragState, useComposerMentionDrop } from "./composer/useComposerMentionDrop";
 import { useComposerMenuSelection } from "./composer/useComposerMenuSelection";
 import { useComposerModel } from "./composer/useComposerModel";
 import { useComposerPromptEditing } from "./composer/useComposerPromptEditing";
@@ -79,7 +78,6 @@ function useComposerParts(props: ChatComposerProps): ComposerParts {
   const model = useComposerModel(props, draft);
   const status = useComposerStatus(props, draft, model);
   const input = useComposerInputState(draft.prompt);
-  const drag = useComposerDragState();
   const mobile = useMobileComposer(props.forceExpandedOnMobile, input);
   const editing = useComposerPromptEditing(props, draft, status, input);
 
@@ -87,7 +85,7 @@ function useComposerParts(props: ChatComposerProps): ComposerParts {
   useSyncDraftRefs(props, draft, input);
   useMenuHighlightSync(menu, input);
   usePendingAnswerSync(props, status, input);
-  useResetOnThreadChange(props, input, drag);
+  useResetOnThreadChange(props, input);
   const footerLayout = useComposerFooterLayout(props, draft.prompt, status);
   usePersistComposerImages(props.composerDraftTarget, draft.composerImages);
 
@@ -129,7 +127,6 @@ function useComposerParts(props: ChatComposerProps): ComposerParts {
     images,
     attachFromPickerRef,
   });
-  const mentionDrop = useComposerMentionDrop(drag, editing);
   const scheduleComposerCollapseCheck = useMobileComposerCollapse(mobile);
   useComposerHandle({
     props,
@@ -160,7 +157,6 @@ function useComposerParts(props: ChatComposerProps): ComposerParts {
     selection,
     stash,
     mobile,
-    mentionDrop,
     footerLayout,
     showMobilePendingAnswerActions:
       mobile.isMobileViewport &&

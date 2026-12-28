@@ -1360,10 +1360,27 @@ code {
   -webkit-app-region: no-drag;
 }
 
-/* Files dragged over the window land on <html> (composerFiles.ts). The browser
+/* Embedded pages would take a drag before the app hears of it (lib/embeddedPages.ts). */
+html[data-embedded-pages-closed] iframe {
+  pointer-events: none !important;
+}
+
+/* Files dragged over the window land on <html> (composerDrops.ts). The browser
    panel stays out of it: its pages take dropped files themselves. */
 html[data-file-drag] :not([data-preview-viewport], [data-preview-viewport] *) {
   pointer-events: none !important;
+}
+
+/* Letting go now adds to the message (composerDrops.ts). */
+html[data-composer-drop] [data-chat-column]::after {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  z-index: 50;
+  border: 1.5px dashed color-mix(in oklab, var(--color-primary) 65%, transparent);
+  border-radius: 10px;
+  background: color-mix(in oklab, var(--color-primary) 6%, transparent);
+  pointer-events: none;
 }
 
 /* Scrollbar styling */

@@ -187,9 +187,6 @@ export function useComposerPromptEditing(
     );
   };
 
-  // File-tree drags land as mentions. Handled in the capture phase so the
-  // editor never sees the drop; the load-bearing rules (native stop, "move"
-
   return {
     setPromptFromTraits,
     onPromptChange,
