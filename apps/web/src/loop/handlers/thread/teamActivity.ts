@@ -42,6 +42,8 @@ export function pushTeamActivity(
   turnId: string | null,
   createdAt: string,
   data: TeamPart["data"],
+  /** Not read by the agent yet. */
+  queued = false,
 ): void {
   out.activities.push({
     id,
@@ -50,12 +52,17 @@ export function pushTeamActivity(
     summary: teamSummaryOf(data),
     payload: {
       detail: data.kind === "spawn" ? (data.text ?? "") : (data.mail ?? []).map((m) => m.text).join("\n\n"),
-      [LOOP_TEAM_PAYLOAD_KEY]: teamPayloadOf(data),
+      [LOOP_TEAM_PAYLOAD_KEY]: { ...teamPayloadOf(data), ...(queued ? { queued } : {}) },
     },
     turnId,
     createdAt,
   });
 }
+
+/** A card for a message still waiting for the agent. */
+export const isQueuedTeamActivity = (activity: { readonly kind: string; readonly payload: unknown }): boolean =>
+  activity.kind === TEAM_ACTIVITY_KIND &&
+  (activity.payload as { [LOOP_TEAM_PAYLOAD_KEY]?: { queued?: boolean } } | null)?.[LOOP_TEAM_PAYLOAD_KEY]?.queued === true;
 
 export const teamPartIn = (message: TranscriptMessage) =>
   message.parts.find((part): part is TeamPart => part.type === "data-team");

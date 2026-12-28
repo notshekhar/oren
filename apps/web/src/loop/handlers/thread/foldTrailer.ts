@@ -3,6 +3,7 @@ import type { Transcript } from "@loop/transcript";
 import { type LiveApproval, type LiveAsk, readLiveTurn } from "../liveTurn.ts";
 import { emptyRows, type FoldPosition, type Rows } from "../threadRows.ts";
 import { EmitOrder } from "./emitOrder.ts";
+import { pushTeamActivity } from "./teamActivity.ts";
 import { imageAttachments } from "./userContent.ts";
 
 /** One checklist item as loop persists and broadcasts it (tools/todo.ts). */
@@ -87,6 +88,10 @@ export function foldTrailer(
   // drawn as waiting, until each turns into a user message where it was read.
   for (const item of transcript.queued ?? []) {
     const at = order.next(item.createdAt);
+    if (item.team) {
+      pushTeamActivity(out, `${item.id}-team`, null, at, item.team.data, true);
+      continue;
+    }
     const attachments = imageAttachments(item.images ?? [], 0, machineId);
     out.messages.push({
       id: item.id,

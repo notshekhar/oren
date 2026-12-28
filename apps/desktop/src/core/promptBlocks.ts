@@ -27,6 +27,19 @@ export function combineQueued(queued: readonly SendParams[]): SendParams {
   return { ...choices, messageId: randomUUID(), input: texts.join("\n\n"), ...(images.length > 0 ? { images } : {}) };
 }
 
+/**
+ * Everything queued, as one prompt. What other threads sent keeps a card of
+ * its own in the transcript and goes first; what the person typed is one
+ * message after them, so it is the one a stop can take back.
+ */
+export function queuedAsOneTurn(queued: readonly SendParams[]): SendParams {
+  const typed = queued.filter((params) => !params.team);
+  const shownAs = [...queued.filter((params) => params.team), ...(typed.length > 0 ? [combineQueued(typed)] : [])];
+  if (shownAs.length === 1) return shownAs[0]!;
+  const { team: _team, ...turn } = combineQueued(shownAs);
+  return { ...turn, shownAs };
+}
+
 export function textBlocks(texts: readonly (string | undefined)[]): ContentBlock[] {
   return texts.flatMap((text): ContentBlock[] => (text ? [{ type: "text", text }] : []));
 }

@@ -22,7 +22,7 @@ import { changesFor, splitModelId } from "./agentOptions.js";
 import type { AgentPool } from "./agentPool.js";
 import { dispatchClaudeSkills } from "../skills/claudeDispatch.js";
 import { MessageImages } from "./messageImages.js";
-import { combineQueued, promptBlocks, textBlocks } from "./promptBlocks.js";
+import { promptBlocks, queuedAsOneTurn, textBlocks } from "./promptBlocks.js";
 import type { Prompts } from "./prompts.js";
 import { SessionChannel, type TurnOptions } from "./channel.js";
 import { handoffFor } from "./handoff.js";
@@ -49,6 +49,8 @@ export interface SendParams {
   readonly fast?: boolean;
   /** Sent by another thread, not typed: the transcript draws it as that thread's card. */
   readonly team?: TeamEntryMeta;
+  /** The messages the transcript draws for this one prompt, when it was put together from several senders'. */
+  readonly shownAs?: readonly SendParams[];
   /** What the agent is sent in place of `input`, when oren answers a command itself (`/goal`). */
   readonly agentText?: string;
   /**
@@ -252,7 +254,7 @@ export class Turns {
     // `/compact` typed in the composer is the person asking: it draws as manual.
     const turn = isCompactCommand(params.input) ? { ...claimed, compaction: "manual" as const } : claimed;
     void this.#run(params.sessionId, turn, {
-      begin: () => this.#noteUserMessage(params, turn.agentId),
+      begin: () => (params.shownAs ?? [params]).forEach((message) => this.#noteUserMessage(message, turn.agentId)),
       checkpoint: true,
       prompt: async (channel, send) => {
         await this.#configure(channel, turn.model, params);
@@ -318,7 +320,7 @@ export class Turns {
 
   /**
    * Stops the running turn. With `sendQueued`, what was queued behind it is
-   * not dropped but sent at once — as one message, the turn right after this
+   * not dropped but sent at once — as one prompt, the turn right after this
    * one stops (the Claude Code terminal's Esc). Otherwise stop means stop:
    * nothing queued goes on without it. With `takeBack`, whatever the agent
    * has not answered comes back, oldest first, instead of staying behind.
@@ -338,7 +340,7 @@ export class Turns {
     this.#held.delete(sessionId);
     if (options.sendQueued && queued.length > 0) {
       // Held, so it starts the moment the cancelled turn has ended.
-      this.#held.set(sessionId, [combineQueued(queued)]);
+      this.#held.set(sessionId, [queuedAsOneTurn(queued)]);
     }
     this.#deps.prompts.cancelSession(sessionId);
     // An agent still getting ready has nothing to stop: the turn is over now.
@@ -481,6 +483,7 @@ export class Turns {
         text: message.text,
         ts: this.#now(),
         ...(message.agentId ? { agent: message.agentId } : {}),
+        ...(message.team ? { team: message.team } : {}),
         ...(imagePaths.length > 0 ? { images: imagePaths } : {}),
       },
     });

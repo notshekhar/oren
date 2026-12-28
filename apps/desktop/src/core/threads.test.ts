@@ -179,6 +179,40 @@ describe("subthreads", () => {
     await core.stop();
   });
 
+  test("mail to a busy thread waits as its sender's, and interrupting sends it beside what the person typed", async () => {
+    let finish: () => void = () => {};
+    const prompts: string[] = [];
+    const { core, ended } = harness(async (_events, _acp, prompt) => {
+      prompts.push(prompt);
+      if (prompts.length > 1) return { stopReason: "end_turn" };
+      await new Promise<void>((resolve) => (finish = resolve));
+      return { stopReason: "cancelled" };
+    });
+    const sender = await newThread(core);
+    const busy = await newThread(core);
+    const stopped = ended(busy);
+    await core.call("session.send", { sessionId: busy, input: "busy" });
+    await Bun.sleep(5);
+    await core.call("session.send", { sessionId: busy, input: "from me", messageId: "mine" });
+    await runTool(core, "thread_send", sender, { thread_id: busy, message: "from the other thread" });
+
+    const mail = { type: "data-team", data: { kind: "mail", mail: [{ text: "from the other thread", from: { id: sender } }] } };
+    const { queued } = (await core.call("session.messages", { sessionId: busy })) as { queued: unknown[] };
+    expect(queued).toMatchObject([{ text: "from me" }, { team: mail }]);
+    expect(queued[0]).not.toHaveProperty("team");
+
+    await core.call("session.cancel", { sessionId: busy, sendQueued: true });
+    finish();
+    await stopped;
+    for (let i = 0; i < 50 && prompts.length < 2; i++) await Bun.sleep(2);
+    await Bun.sleep(5);
+    // After these the sender hears back, in a turn of its own.
+    expect(prompts.slice(0, 2)).toEqual(["busy", "from the other thread\n\nfrom me"]);
+    const sent = (await messages(core, busy)).filter((message) => message.role === "user");
+    expect(sent.map((message) => message.parts)).toMatchObject([[{ text: "busy" }], [mail], [{ text: "from me" }]]);
+    await core.stop();
+  });
+
   test("a thread messages any other thread, which shows it as the sender's mail and reports back to the sender", async () => {
     const { core, agents, ended } = harness(replyScript);
     const sender = await newThread(core);
