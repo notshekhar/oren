@@ -61,6 +61,8 @@ export interface AgentSpec {
   readonly account?: AgentAccount;
 }
 
+/** Google's agent, by its id in the ACP registry: the one Gemini runs on. */
+export const ANTIGRAVITY = "antigravity-acp";
 
 export const BUILTIN_AGENTS: readonly AgentSpec[] = [
   {

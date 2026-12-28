@@ -164,11 +164,15 @@ export class AgentPool {
   async quota(agentId: string): Promise<QuotaSnapshot | undefined> {
     try {
       const { agent } = await this.get(agentId);
-      this.#quota.set(agentId, { pools: await agent.quotaStatus(), checkedAt: Date.now() });
+      this.noteQuota(agentId, await agent.quotaStatus());
     } catch {
       // Keep the last good answer; a failed read is not "no usage".
     }
     return this.#quota.get(agentId);
+  }
+
+  noteQuota(agentId: string, pools: readonly QuotaPool[]): void {
+    this.#quota.set(agentId, { pools, checkedAt: Date.now() });
   }
 
   /** The agent's plan usage as it last reported it, without asking again. */
@@ -302,7 +306,7 @@ export class AgentPool {
       completeElicitation: (elicitationId) => {
         for (const listener of this.#listeners.values()) listener.completeElicitation(elicitationId);
       },
-      quota: (pools) => this.#quota.set(agentId, { pools, checkedAt: Date.now() }),
+      quota: (pools) => this.noteQuota(agentId, pools),
       credential: (status) => {
         this.#credentials.set(agentId, status);
         this.#agentListener?.changed(agentId);

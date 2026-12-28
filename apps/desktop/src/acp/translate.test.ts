@@ -169,3 +169,25 @@ describe("TurnTranslator", () => {
     expect(write).toContainEqual({ type: "tool-call", data: { toolCallId: "w", toolName: "write", input: { path: "/w/b.ts", content: "new" } } });
   });
 });
+
+describe("Antigravity's checklist", () => {
+  const steps = (...status: string[]) => ({ steps: status.map((value, index) => ({ title: `Step ${index + 1}`, status: value })) });
+  const call = (toolCallId: string, rawInput: unknown) => [
+    { sessionUpdate: "tool_call", toolCallId, name: "update_steps", kind: "other", title: "Run update_steps", status: "in_progress", rawInput },
+    { sessionUpdate: "tool_call_update", toolCallId, name: "update_steps", kind: "other", title: "Run update_steps", status: "completed", rawInput },
+  ];
+
+  test("fills the to-do panel and draws no tool row", () => {
+    const { events, parts } = run([...call("c1", steps("in_progress", "pending")), ...call("c2", steps("done", "in_progress"))]);
+    expect(events).toEqual([
+      { type: "todo-update", data: { items: [{ content: "Step 1", status: "in_progress" }, { content: "Step 2", status: "pending" }] } },
+      { type: "todo-update", data: { items: [{ content: "Step 1", status: "completed" }, { content: "Step 2", status: "in_progress" }] } },
+    ]);
+    expect(parts.filter((part) => isToolPart(part as never))).toEqual([]);
+  });
+
+  test("a tool of the same name with other input is still a row", () => {
+    const { parts } = run(call("c1", { rows: 3 }));
+    expect(parts.filter((part) => isToolPart(part as never))).toHaveLength(1);
+  });
+});

@@ -1,7 +1,6 @@
 /**
  * What oren core knows about each agent beyond its chats: the agent-level
- * settings oren offers (compaction), what every turn cost, and each agent's
- * plan usage as the agent reports it (ACP's `quota/status`).
+ * settings oren offers (compaction), and each agent's plan usage.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -14,17 +13,6 @@ export interface AgentSettingValue {
   readonly label: string;
   readonly description: string;
   readonly value: boolean;
-}
-
-export interface UsageTotal {
-  readonly agent: string;
-  readonly model: string;
-  readonly turns: number;
-  readonly inputTokens: number;
-  readonly outputTokens: number;
-  readonly cachedTokens: number;
-  /** Null when no turn of this model reported a price. */
-  readonly costUsd: number | null;
 }
 
 export interface QuotaMeter {
@@ -48,6 +36,9 @@ export interface QuotaPool {
 export interface AgentQuota {
   readonly agentId: string;
   readonly name: string;
+  /** The agent an account belongs to, and its mark; absent from an older oren. */
+  readonly kind?: string;
+  readonly icon?: string;
   /** Absent when the agent could not be asked (it failed to start). */
   readonly pools?: readonly QuotaPool[];
   readonly checkedAt?: number;
@@ -80,7 +71,6 @@ export function useCoreRead<T>(method: string, params: Record<string, unknown>, 
 }
 
 const NO_SETTINGS: readonly AgentSettingValue[] = [];
-const NO_TOTALS: readonly UsageTotal[] = [];
 const NO_QUOTA: readonly AgentQuota[] = [];
 
 export function useAgentSettings() {
@@ -93,10 +83,6 @@ export function useAgentSettings() {
     [reload],
   );
   return { settings: value, set };
-}
-
-export function useUsageTotals(since: number) {
-  return useCoreRead("usage.totals", { since }, NO_TOTALS);
 }
 
 /** Every enabled agent's plan usage, or just `agentId`'s — asking one never starts the others. */

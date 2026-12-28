@@ -12,16 +12,13 @@ import { useEffect, useState } from "react";
 import { useAgentQuota, type QuotaMeter, type QuotaPool } from "~/loop/agentAccount";
 import { cn } from "~/lib/utils";
 import { ZedArrowUpRight } from "../icons/zed";
+import { percentLeft } from "../usage/limitPace";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { ComposerControl } from "./ComposerControl";
 
 /** Re-read while the composer is open; the adapter also pushes changes after each turn. */
 const REFRESH_MS = 2 * 60_000;
 const DOTS = 10;
-
-function percentLeft(meter: QuotaMeter): number {
-  return Math.max(0, Math.min(100, 100 - (meter.usedPercent ?? 0)));
-}
 
 function resetLabel(resetsAt: string | null | undefined): string | null {
   if (!resetsAt) return null;

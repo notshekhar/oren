@@ -54,6 +54,8 @@ export class FakeAgent implements Agent {
   /** Like Claude's adapter when true: takes follow-ups into a running turn. */
   canSteer = false;
   readonly steered: string[] = [];
+  /** Like Antigravity's adapter when set: the next prompt has to wait for a stopped one. */
+  whenStopped: Agent["whenStopped"];
   /** The blocks of the last prompt, as the agent got them. */
   lastPrompt: ContentBlock[] = [];
   /** Past sessions the agent can list and replay, like both real adapters; none means it can't import. */

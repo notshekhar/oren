@@ -1,8 +1,9 @@
 /** What the agents cost: oren's own record of every turn, and each agent's plan usage. */
-import { enabledAgents, kindOf, listAgents } from "../../agents/registry.js";
+import { enabledAgents, kindOf } from "../../agents/registry.js";
 import { compactsAutomatically } from "../agentSettings.js";
 import { currentPlanLimits } from "../planLimits.js";
 import { buildSteakGrid } from "../steak.js";
+import { usageOverview, usagePeriod } from "../usageOverview.js";
 import { requireString, type CoreDeps, type HandlerTable } from "./table.js";
 
 export function usageHandlers(deps: CoreDeps): HandlerTable {
@@ -25,6 +26,8 @@ export function usageHandlers(deps: CoreDeps): HandlerTable {
   };
 
   const quotaOf = async (agentId: string) => {
+    const apart = deps.quotaReader.status(agentId);
+    if (apart) return apart;
     const known = deps.pool.lastQuota(agentId);
     if (known && !deps.pool.isRunning(agentId)) return known;
     await ensureSession(agentId);
@@ -44,12 +47,9 @@ export function usageHandlers(deps: CoreDeps): HandlerTable {
       };
     },
     "usage.totals": (params) => deps.store.usage.totals(typeof params["since"] === "number" ? params["since"] : 0),
-    /** Today / 7 days / month / lifetime spend, and each agent's share — loop's `/cost`. */
-    "cost.stats": () => {
-      const stats = deps.store.usage.costStats();
-      const names = new Map(listAgents(deps.store.settings).map((spec) => [spec.id, spec.name]));
-      return { ...stats, byAgent: stats.byAgent.map((row) => ({ ...row, name: names.get(row.agent) ?? row.agent })) };
-    },
+    /** Everything the Usage page draws for one period (usageOverview.ts). */
+    "usage.overview": async (params) =>
+      usageOverview(deps.store, (await deps.modelPrices?.table()) ?? {}, usagePeriod(params["period"])),
     /** The activity heatmap and streaks — loop's `/steak`; `year` draws a calendar year instead of the last 52 weeks. */
     "usage.steak": (params) => {
       const year = typeof params["year"] === "number" && Number.isInteger(params["year"]) ? params["year"] : undefined;
@@ -65,7 +65,15 @@ export function usageHandlers(deps: CoreDeps): HandlerTable {
     "quota.status": async (params) => {
       const only = typeof params["agentId"] === "string" ? params["agentId"] : undefined;
       const specs = enabledAgents(deps.store.settings).filter((spec) => only === undefined || spec.id === only);
-      return Promise.all(specs.map(async (spec) => ({ agentId: spec.id, name: spec.name, ...(await quotaOf(spec.id)) })));
+      return Promise.all(
+        specs.map(async (spec) => ({
+          agentId: spec.id,
+          name: spec.name,
+          kind: spec.baseId ?? spec.id,
+          ...(spec.icon ? { icon: spec.icon } : {}),
+          ...(await quotaOf(spec.id)),
+        })),
+      );
     },
   };
 }

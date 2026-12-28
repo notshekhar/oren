@@ -1,30 +1,50 @@
 /**
- * Usage, as oren core keeps it (`cost.stats`, `usage.steak`,
- * apps/desktop/src/core/handlers/usage.ts): spend over the usual windows and
- * the activity heatmap, both read from the daily totals a trigger keeps.
- * Shapes match loop's `/cost` and `/steak`, so the two apps agree on what a
- * streak is.
+ * Usage, as oren core keeps it (`usage.overview`, `usage.steak`,
+ * apps/desktop/src/core/handlers/usage.ts): what each agent and model used
+ * over a period, and the activity heatmap — loop's `/steak`, so the two apps
+ * agree on what a streak is.
  */
 import { useCoreRead } from "./agentAccount";
 
-/** One agent's share of the lifetime total. */
-export interface AgentSpend {
+export type UsagePeriod = "24h" | "7d" | "30d" | "90d" | "all";
+
+/** What one agent and model used in one stretch of the period. */
+export interface UsageRow {
+  /** Which of the overview's `stretches` it falls in. */
+  readonly stretch: number;
   readonly agent: string;
-  readonly name: string;
-  /** Null when none of its turns reported a price. */
-  readonly usd: number | null;
-  readonly tokens: number;
+  readonly model: string;
+  readonly modelName: string;
   readonly turns: number;
+  readonly input: number;
+  readonly cacheRead: number;
+  readonly cacheWrite: number;
+  readonly output: number;
+  /** Reported and estimated together; null when nothing could be priced. */
+  readonly costUsd: number | null;
+  /** The part of `costUsd` oren worked out from API prices. */
+  readonly estimatedUsd: number;
+  /** Tokens with no cost and no known price. */
+  readonly unpricedTokens: number;
+  /** What reading from the model's cache saved; null when its price isn't known. */
+  readonly savedUsd: number | null;
 }
 
-export interface CostStats {
-  readonly todayUsd: number;
-  readonly last7Usd: number;
-  readonly monthUsd: number;
-  readonly lifetimeUsd: number;
-  readonly lifetimeTokens: number;
-  readonly lifetimeTurns: number;
-  readonly byAgent: readonly AgentSpend[];
+export interface UsageAgent {
+  readonly id: string;
+  readonly name: string;
+  /** The agent an account belongs to; its own id otherwise. */
+  readonly kind: string;
+  readonly icon?: string;
+}
+
+export interface UsageOverview {
+  readonly period: UsagePeriod;
+  /** Local days (`YYYY-MM-DD`), or the hours' starts in epoch ms for the last 24. */
+  readonly stretches: readonly (string | number)[];
+  readonly agents: readonly UsageAgent[];
+  readonly rows: readonly UsageRow[];
+  readonly threads: { readonly total: number; readonly byAgent: Readonly<Record<string, number>> };
 }
 
 export interface SteakGrid {
@@ -44,8 +64,9 @@ export interface SteakGrid {
   readonly monthLabels: readonly string[];
 }
 
-export function useCostStats() {
-  return useCoreRead<CostStats | null>("cost.stats", {}, null);
+/** The period's usage; while another period loads, the last one stays (its own `period` says which). */
+export function useUsageOverview(period: UsagePeriod) {
+  return useCoreRead<UsageOverview | null>("usage.overview", { period }, null);
 }
 
 export function useSteak() {

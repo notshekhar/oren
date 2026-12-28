@@ -102,8 +102,9 @@ export function ActivityHeatmap({ grid }: { grid: SteakGrid | null }) {
         <Stat label="Active days" value={String(stats.activeDays)} />
         <Stat label="Tokens this year" value={compact.format(grid.totalTokens)} />
       </StatRow>
-      <div className="overflow-x-auto px-3 pt-2 pb-1 sm:px-4">
-        <div className="inline-flex flex-col gap-1">
+      {/* Reversed, so a window too narrow for the year shows its latest days first. */}
+      <div className="flex flex-row-reverse overflow-x-auto pt-2 pb-1">
+        <div className="me-auto flex shrink-0 flex-col gap-1">
           <MonthLabels labels={grid.monthLabels} />
           <Weeks grid={grid} />
           <Legend />

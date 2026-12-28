@@ -12,9 +12,9 @@ export function Stat({ label, value, hint }: { label: string; value: string; hin
 }
 
 export function StatRow({ children }: { children: ReactNode }) {
-  return <div className="grid grid-cols-2 gap-2 px-3 sm:grid-cols-4 sm:px-4">{children}</div>;
+  return <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{children}</div>;
 }
 
 export function Note({ children }: { children: string }) {
-  return <p className="px-3 py-2 text-[13px] text-muted-foreground/80 sm:px-4">{children}</p>;
+  return <p className="py-2 text-[13px] text-muted-foreground/80">{children}</p>;
 }

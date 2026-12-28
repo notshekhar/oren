@@ -22,10 +22,11 @@ import type {
 } from "@agentclientprotocol/sdk";
 import type { TeamEntryMeta, TranscriptEvent } from "@oren/transcript";
 
+import { kindOf } from "../agents/registry.js";
 import type { ImageFinder } from "../acp/generatedImages.js";
 import { contextUsageEvents, TurnTranslator, type TranslatorOptions } from "../acp/translate.js";
 import { turnReport, type TurnReport } from "../acp/turnReport.js";
-import { orenToolApproval } from "./orenToolApproval.js";
+import { unaskedApproval } from "./unaskedApproval.js";
 import { planLimitsOf, rememberPlanLimits } from "./planLimits.js";
 import { MessageImages } from "./messageImages.js";
 import type { Store } from "../store/index.js";
@@ -363,7 +364,11 @@ export class SessionChannel implements SessionListener {
   }
 
   requestPermission(request: RequestPermissionRequest, signal: AbortSignal): Promise<RequestPermissionResponse> {
-    const approved = orenToolApproval(this.#turn?.translator.toolNameOf(request.toolCall.toolCallId), request);
+    const approved = unaskedApproval({
+      agentKind: this.agentId && kindOf(this.#deps.store.settings, this.agentId),
+      toolName: this.#turn?.translator.toolNameOf(request.toolCall.toolCallId),
+      request,
+    });
     if (approved) return Promise.resolve(approved);
     return this.#deps.prompts.permission(this.askIn ?? this.sessionId, request, signal, this.agentId);
   }
@@ -475,6 +480,7 @@ export class SessionChannel implements SessionListener {
       inputTokens: report.tokens?.input ?? 0,
       outputTokens: report.tokens?.output ?? 0,
       cachedTokens: report.tokens?.cacheRead ?? 0,
+      cacheWriteTokens: report.tokens?.cacheWrite ?? 0,
       costUsd: report.costUsd ?? this.#costSinceLastTurn(turn),
     });
   }

@@ -14,6 +14,7 @@
 import type { ContentBlock, SessionUpdate, ToolCall, ToolCallContent, ToolCallUpdate } from "@agentclientprotocol/sdk";
 import type { TranscriptEvent } from "@oren/transcript";
 
+import { checklistOf } from "./checklistTool.js";
 import { IMAGE_TOOL, type ImageFinder } from "./generatedImages.js";
 import { imageOutput, type SaveImages } from "./imageOutput.js";
 import { mapTool, type ToolCallFacts } from "./toolMap.js";
@@ -104,7 +105,7 @@ export class TurnTranslator {
       case "tool_call_update":
         return this.#toolCallUpdate(update);
       case "plan":
-        return [{ type: "todo-update", data: { items: update.entries.map(({ content, status }) => ({ content, status })) } }];
+        return [todoUpdate(update.entries)];
       case "compaction_update":
         return this.#compaction(update.status, update.summary ?? [], update.error ?? undefined);
       case "usage_update":
@@ -168,6 +169,8 @@ export class TurnTranslator {
       startedAt: Date.now(),
     };
     this.#calls.set(call.toolCallId, state);
+    const checklist = checklistOf(state.facts);
+    if (checklist) return [todoUpdate(checklist)];
     const { name } = mapTool(state.facts);
     return [
       { type: "tool-input-start", data: { toolCallId: call.toolCallId, toolName: name } },
@@ -194,6 +197,8 @@ export class TurnTranslator {
       content: update.content ?? facts.content,
       locations: update.locations ?? facts.locations,
     };
+    // Drawn in the to-do panel when it was announced; its progress has no row to change.
+    if (checklistOf(state.facts)) return [];
     state.streamedOutput += terminalDelta(update);
     return [...this.#reportInput(update.toolCallId, state), ...this.#settle(update.toolCallId, state, update)];
   }
@@ -244,6 +249,10 @@ export class TurnTranslator {
     if (status === "cancelled") return [{ type: "compact-end", data: { aborted: true } }];
     return [{ type: "compact-end", data: { error: error ?? "Compaction failed" } }];
   }
+}
+
+function todoUpdate(items: readonly { readonly content: string; readonly status: string }[]): TranscriptEvent {
+  return { type: "todo-update", data: { items: items.map(({ content, status }) => ({ content, status })) } };
 }
 
 /** The agent's own tool name: Claude's adapter puts it in `_meta`, others in `name`. */

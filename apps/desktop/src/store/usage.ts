@@ -5,11 +5,15 @@
  * token counts only — so a turn records whatever it was told and `cost_usd`
  * stays null when the agent gave no price, rather than oren inventing one.
  *
- * Every total but a single thread's reads `usage_daily` — one row per local
- * day, agent and model, kept by a trigger as turns are written (migration 5)
- * — so Usage costs about the same with a thousand turns or a million.
+ * Every total but a single thread's and the last 24 hours' reads
+ * `usage_daily` — one row per local day, agent and model, kept by a trigger as
+ * turns are written (migrations 5 and 16) — so Usage costs about the same with
+ * a thousand turns or a million.
  */
 import type { DatabaseSync } from "node:sqlite";
+
+/** An hour of the last-24-hours chart. */
+export const HOUR_MS = 60 * 60 * 1000;
 
 /** A local day as `YYYY-MM-DD` — the same day SQLite's 'localtime' gives. */
 export function localDay(date: Date): string {
@@ -23,6 +27,8 @@ export interface TurnUsage {
   readonly inputTokens: number;
   readonly outputTokens: number;
   readonly cachedTokens: number;
+  /** Tokens written to the model's cache; none when the agent doesn't say. */
+  readonly cacheWriteTokens?: number;
   readonly costUsd: number | null;
 }
 
@@ -37,33 +43,30 @@ export interface UsageTotal {
   readonly costUsd: number | null;
 }
 
-/** One agent's share of the lifetime total. */
-export interface AgentSpend {
+/** What one agent and model used in one stretch of time: a day, or an hour of the last 24. */
+export interface UsageSlice {
+  /** A local day (`YYYY-MM-DD`), or the hour's start in epoch ms. */
+  readonly at: string | number;
   readonly agent: string;
-  /** Null when none of its turns reported a price. */
-  readonly usd: number | null;
-  readonly tokens: number;
+  readonly model: string | null;
   readonly turns: number;
+  readonly inputTokens: number;
+  readonly outputTokens: number;
+  readonly cachedTokens: number;
+  readonly cacheWriteTokens: number;
+  /** Sum of the turns that reported a cost; null when none did. */
+  readonly costUsd: number | null;
+  /** The part of the tokens no agent put a price on. */
+  readonly unpricedInputTokens: number;
+  readonly unpricedOutputTokens: number;
+  readonly unpricedCachedTokens: number;
+  readonly unpricedCacheWriteTokens: number;
 }
 
-/** Spend over the usual windows, by local day; every figure counts priced turns only. */
-export interface CostStats {
-  readonly todayUsd: number;
-  readonly last7Usd: number;
-  readonly monthUsd: number;
-  readonly lifetimeUsd: number;
-  readonly lifetimeTokens: number;
-  readonly lifetimeTurns: number;
-  /** Biggest spender first. */
-  readonly byAgent: readonly AgentSpend[];
-}
-
-interface DayRow {
-  readonly day: string;
-  readonly agent: string;
-  readonly usd: number | null;
-  readonly tokens: number;
-  readonly turns: number;
+/** How many threads ran, in all and on each agent; one that switched agents counts for both. */
+export interface ThreadCounts {
+  readonly total: number;
+  readonly byAgent: Readonly<Record<string, number>>;
 }
 
 export interface SessionUsage {
@@ -89,8 +92,8 @@ export class Usage {
   record(turn: TurnUsage): void {
     this.#db
       .prepare(
-        `INSERT INTO usage (session_id, agent, model, input_tokens, output_tokens, cached_tokens, cost_usd, at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO usage (session_id, agent, model, input_tokens, output_tokens, cached_tokens, cache_write_tokens, cost_usd, at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         turn.sessionId,
@@ -99,6 +102,7 @@ export class Usage {
         turn.inputTokens,
         turn.outputTokens,
         turn.cachedTokens,
+        turn.cacheWriteTokens ?? 0,
         turn.costUsd,
         this.#now(),
       );
@@ -132,50 +136,62 @@ export class Usage {
       .all(since > 0 ? localDay(new Date(since)) : "") as unknown as UsageTotal[];
   }
 
-  /** Tokens (in + out) per local day, for the activity heatmap; days with none are left out. */
+  /** Tokens processed per local day, cached ones included as in the page's totals; days with none are left out. */
   dailyTokens(): Map<string, number> {
-    const days = new Map<string, number>();
-    for (const row of this.#byDay()) days.set(row.day, (days.get(row.day) ?? 0) + row.tokens);
-    for (const [day, tokens] of days) if (tokens <= 0) days.delete(day);
-    return days;
+    const rows = this.#db
+      .prepare(
+        `SELECT day, SUM(input_tokens + output_tokens + cached_tokens + cache_write_tokens) AS tokens
+         FROM usage_daily GROUP BY day HAVING tokens > 0`,
+      )
+      .all() as unknown as { day: string; tokens: number }[];
+    return new Map(rows.map((row) => [row.day, row.tokens]));
   }
 
-  /** Today / last 7 days / this month / lifetime, by the local calendar of `now`. */
-  costStats(): CostStats {
-    const now = new Date(this.#now());
-    const today = localDay(now);
-    const weekStart = localDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6));
-    const monthStart = `${today.slice(0, 7)}-01`;
-    const stats = { todayUsd: 0, last7Usd: 0, monthUsd: 0, lifetimeUsd: 0, lifetimeTokens: 0, lifetimeTurns: 0 };
-    const agents = new Map<string, { usd: number | null; tokens: number; turns: number }>();
-    for (const row of this.#byDay()) {
-      const usd = row.usd ?? 0;
-      if (row.day === today) stats.todayUsd += usd;
-      if (row.day >= weekStart && row.day <= today) stats.last7Usd += usd;
-      if (row.day >= monthStart && row.day <= today) stats.monthUsd += usd;
-      stats.lifetimeUsd += usd;
-      stats.lifetimeTokens += row.tokens;
-      stats.lifetimeTurns += row.turns;
-      const agent = agents.get(row.agent) ?? { usd: null, tokens: 0, turns: 0 };
-      agents.set(row.agent, {
-        usd: row.usd === null ? agent.usd : (agent.usd ?? 0) + row.usd,
-        tokens: agent.tokens + row.tokens,
-        turns: agent.turns + row.turns,
-      });
-    }
-    const byAgent = [...agents]
-      .map(([agent, spend]) => ({ agent, ...spend }))
-      .sort((left, right) => (right.usd ?? 0) - (left.usd ?? 0) || right.tokens - left.tokens);
-    return { ...stats, byAgent };
-  }
-
-  /** The daily totals per agent: a row per active day, never per turn. */
-  #byDay(): DayRow[] {
+  /** What each agent and model used, day by day, from local day `since` on; "" for every day. */
+  daySlices(since: string): UsageSlice[] {
     return this.#db
       .prepare(
-        `SELECT day, agent, SUM(cost_usd) AS usd, SUM(input_tokens + output_tokens) AS tokens, SUM(turns) AS turns
-         FROM usage_daily GROUP BY day, agent`,
+        `SELECT day AS at, agent, NULLIF(model, '') AS model, turns, input_tokens AS inputTokens, output_tokens AS outputTokens,
+                cached_tokens AS cachedTokens, cache_write_tokens AS cacheWriteTokens, cost_usd AS costUsd,
+                unpriced_input_tokens AS unpricedInputTokens, unpriced_output_tokens AS unpricedOutputTokens,
+                unpriced_cached_tokens AS unpricedCachedTokens, unpriced_cache_write_tokens AS unpricedCacheWriteTokens
+         FROM usage_daily WHERE day >= ? ORDER BY day`,
       )
-      .all() as unknown as DayRow[];
+      .all(since) as unknown as UsageSlice[];
+  }
+
+  /** The same by the hour from `since` (ms): a day's turns at most, read through their index by time. */
+  hourSlices(since: number): UsageSlice[] {
+    // A number this big is bound as a REAL, which would divide without rounding down to the hour.
+    const start = "CAST(?1 AS INTEGER)";
+    const unpriced = (column: string) => `SUM(iif(cost_usd IS NULL, ${column}, 0))`;
+    return this.#db
+      .prepare(
+        `SELECT ${start} + (at - ${start}) / ${HOUR_MS} * ${HOUR_MS} AS at, agent, model, COUNT(*) AS turns, SUM(input_tokens) AS inputTokens,
+                SUM(output_tokens) AS outputTokens, SUM(cached_tokens) AS cachedTokens, SUM(cache_write_tokens) AS cacheWriteTokens,
+                SUM(cost_usd) AS costUsd, ${unpriced("input_tokens")} AS unpricedInputTokens,
+                ${unpriced("output_tokens")} AS unpricedOutputTokens, ${unpriced("cached_tokens")} AS unpricedCachedTokens,
+                ${unpriced("cache_write_tokens")} AS unpricedCacheWriteTokens
+         FROM usage WHERE usage.at >= ?1 GROUP BY 1, agent, model ORDER BY 1`,
+      )
+      .all(since) as unknown as UsageSlice[];
+  }
+
+  /** Threads that ran from local day `since` on; "" for every day. */
+  threadsSinceDay(since: string): ThreadCounts {
+    return this.#threads("usage_daily_threads WHERE day >= ?", since);
+  }
+
+  /** Threads that ran from `since` (ms) on. */
+  threadsSince(since: number): ThreadCounts {
+    return this.#threads("usage WHERE at >= ?", since);
+  }
+
+  #threads(source: string, since: string | number): ThreadCounts {
+    const { total } = this.#db.prepare(`SELECT COUNT(DISTINCT session_id) AS total FROM ${source}`).get(since) as { total: number };
+    const rows = this.#db
+      .prepare(`SELECT agent, COUNT(DISTINCT session_id) AS threads FROM ${source} GROUP BY agent`)
+      .all(since) as unknown as { agent: string; threads: number }[];
+    return { total, byAgent: Object.fromEntries(rows.map((row) => [row.agent, row.threads])) };
   }
 }

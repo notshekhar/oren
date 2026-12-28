@@ -3,6 +3,8 @@ import type { SessionMeta } from "../../acp/connection.js";
 import type { Skills } from "../../skills/index.js";
 import type { Store } from "../../store/index.js";
 import type { AgentPool } from "../agentPool.js";
+import type { ModelPrices } from "../modelPrices.js";
+import type { QuotaReader } from "../quotaReader.js";
 import type { GoalRunner } from "../goals.js";
 import type { OptionsReader } from "../knownOptions.js";
 import type { Prompts } from "../prompts.js";
@@ -27,6 +29,10 @@ export interface CoreDeps {
   readonly recovery: TurnRecovery;
   readonly prompts: Prompts;
   readonly pool: AgentPool;
+  /** Plan limits read outside an agent's adapter (quotaReader.ts). */
+  readonly quotaReader: QuotaReader;
+  /** API prices, for turns whose agent reports no cost; none are estimated without it. */
+  readonly modelPrices?: ModelPrices;
   /** Keeps the picker's models, levels and modes up to date (knownOptions.ts). */
   readonly optionsReader: OptionsReader;
   /** The images sent with messages; a deleted thread's go with it. */

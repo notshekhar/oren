@@ -252,7 +252,7 @@ describe("a thread on the other machine", () => {
     const id = await pair();
     await send(await startThread(id));
     const turns = async (machineId?: string) =>
-      ((await laptop.machines.call("cost.stats", {}, machineId)) as { lifetimeTurns: number }).lifetimeTurns;
+      ((await laptop.machines.call("usage.overview", {}, machineId)) as { rows: { turns: number }[] }).rows.reduce((sum, row) => sum + row.turns, 0);
     expect([await turns(id), await turns()]).toEqual([1, 0]);
 
     await laptop.machines.call("mcp.add", { name: "there", transport: "stdio", command: "true" }, id);

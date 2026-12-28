@@ -35,6 +35,7 @@ import {
 import type { QuotaPool, QuotaStatusResponse } from "@agentclientprotocol/sdk/unstable";
 
 import type { Launch } from "../agents/launch.js";
+import { JoinedPrompts } from "./joinedPrompts.js";
 import { contextSizes } from "./turnReport.js";
 
 export interface AgentEvents {
@@ -140,6 +141,11 @@ export interface Agent {
    * running by the time it arrived — send it as a prompt instead.
    */
   steer(sessionId: string, prompt: ContentBlock[]): Promise<SteerOutcome>;
+  /**
+   * Waits for a prompt that was stopped to be over; false when it still isn't
+   * after `timeoutMs`. Only an agent that refuses the next prompt until then has it.
+   */
+  readonly whenStopped?: ((sessionId: string, timeoutMs: number) => Promise<boolean>) | undefined;
   setConfigOption(sessionId: string, configId: string, value: string): Promise<readonly SessionConfigOption[]>;
   /** The account's plan usage; empty for an agent that doesn't report one. */
   quotaStatus(): Promise<readonly QuotaPool[]>;
@@ -194,6 +200,7 @@ export class AgentConnection implements Agent {
   readonly #child: ChildProcess;
   readonly #connection: ClientConnection;
   readonly #init: InitializeResponse;
+  readonly #prompts = new JoinedPrompts();
 
   private constructor(child: ChildProcess, connection: ClientConnection, init: InitializeResponse) {
     this.#child = child;
@@ -303,19 +310,35 @@ export class AgentConnection implements Agent {
   }
 
   prompt(sessionId: string, prompt: ContentBlock[]): Promise<PromptResponse> {
+    return this.#prompts.prompt(sessionId, () => this.#sendPrompt(sessionId, prompt));
+  }
+
+  #sendPrompt(sessionId: string, prompt: ContentBlock[]): Promise<PromptResponse> {
     return this.#connection.agent.request("session/prompt", { sessionId, prompt });
   }
 
   cancel(sessionId: string): Promise<void> {
+    this.#prompts.stop(sessionId);
     return this.#connection.agent.notify("session/cancel", { sessionId });
   }
 
+  /** Whether a prompt sent mid-turn joins the running one (joinedPrompts.ts); Antigravity marks itself in `_meta`. */
+  get #joinsPrompts(): boolean {
+    return this.#init.agentCapabilities?._meta?.["antigravity"] != null;
+  }
+
+  async whenStopped(sessionId: string, timeoutMs: number): Promise<boolean> {
+    return !this.#joinsPrompts || this.#prompts.whenStopped(sessionId, timeoutMs);
+  }
+
   get canSteer(): boolean {
+    if (this.#joinsPrompts) return true;
     const steering = (this.#init._meta as { steering?: { supported?: unknown } } | undefined | null)?.steering;
     return steering?.supported === true;
   }
 
   async steer(sessionId: string, prompt: ContentBlock[]): Promise<SteerOutcome> {
+    if (this.#joinsPrompts) return this.#prompts.join(sessionId, () => this.#sendPrompt(sessionId, prompt));
     // `promptRequired` rather than letting an idle agent start a turn of its
     // own: oren then prompts it, so the turn is one oren started and follows.
     const response = await this.#connection.agent.request<{ outcome?: string }>(STEER_METHOD, {

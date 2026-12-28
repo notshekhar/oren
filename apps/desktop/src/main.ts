@@ -16,14 +16,16 @@ import { PetSettingsStore } from "pet-engine/desktop/settings";
 
 import { AgentConnection, type AgentEvents } from "./acp/connection.js";
 import { accountEnvironment, findAccount, prepareAccount } from "./agents/accounts.js";
+import { readAntigravityQuota } from "./agents/antigravityQuota.js";
 import { agentEnvironment } from "./agents/environment.js";
 import { AcpRegistry } from "./agents/acpRegistry.js";
 import { adapterLaunch } from "./agents/launch.js";
 import { NativePrograms } from "./agents/nativePrograms.js";
-import { agentSpec, kindOf } from "./agents/registry.js";
+import { agentSpec, ANTIGRAVITY, kindOf } from "./agents/registry.js";
 import { openInTerminal, writeTerminalScript } from "./agents/terminal.js";
 import { launchEnvFor } from "./core/agentSettings.js";
 import { OrenCore } from "./core/index.js";
+import { ModelPrices } from "./core/modelPrices.js";
 import { createDeviceService } from "./devices/index.js";
 import { HostClient, type HostProcess } from "./hostClient.js";
 import { TERMINAL_PORT_CHANNEL } from "./hostProtocol.js";
@@ -136,6 +138,11 @@ const core = new OrenCore({
   apiScriptWorker: resolve(distDirectory, "apis", "scriptWorker.cjs"),
   trash: (path) => shell.trashItem(path),
   connect: connectAgent,
+  modelPrices: new ModelPrices(join(orenHome, "model-prices.json")),
+  readQuota: (agentId) =>
+    kindOf(store.settings, agentId) === ANTIGRAVITY
+      ? readAntigravityQuota(adapterLaunch(agentSpec(store.settings, agentId), agentEnv(agentId)))
+      : undefined,
   agents: {
     registry: new AcpRegistry(join(agentsRoot, "registry.json")),
     root: agentsRoot,

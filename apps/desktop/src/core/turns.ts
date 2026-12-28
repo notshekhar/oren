@@ -28,6 +28,7 @@ import { SessionChannel, type TurnOptions } from "./channel.js";
 import { handoffFor } from "./handoff.js";
 import { messageText } from "./conversation.js";
 import { removeMessage, unansweredMessage } from "./takeBack.js";
+import { adapterAfterStop } from "./stuckStop.js";
 import { knownOptions, rememberOptions } from "./knownOptions.js";
 import type { LiveSessions } from "./live.js";
 import { NativeSubagents } from "./nativeSubagents.js";
@@ -104,6 +105,8 @@ export interface TurnDeps {
   readonly promptContext?: (input: string) => string | undefined;
   /** How long a stopped turn waits for the agent to end it; STOP_GRACE_MS by default. */
   readonly stopGraceMs?: number;
+  /** How long the next turn waits for an agent still stopping the last one; STUCK_STOP_MS by default. */
+  readonly stuckStopMs?: number | undefined;
   /** The environment an agent runs in: where it keeps what it saves (generated images). */
   readonly agentEnv?: (agentId: string) => NodeJS.ProcessEnv;
   /** Whether starting the agent downloads its program first (agents/nativePrograms.ts). */
@@ -208,9 +211,7 @@ export class Turns {
    * a background shell — the adapter's own child, which dies with it.
    */
   busyOn(agentId: string): boolean {
-    return this.#channelsOn(agentId).some(
-      (channel) => channel.running || channel.shells.list().some((shell) => shell.running),
-    );
+    return this.#channelsOn(agentId).some(isBusy);
   }
 
   #channelsOn(agentId: string): SessionChannel[] {
@@ -580,7 +581,13 @@ export class Turns {
     if (this.#deps.programMissing?.(agentId)) {
       this.#deps.live.emit(channel.sessionId, { type: "hook-message", data: DOWNLOAD_NOTE });
     }
-    const pooled = await this.#deps.pool.get(agentId);
+    const pooled = await adapterAfterStop({
+      pool: this.#deps.pool,
+      channel,
+      agentId,
+      usedElsewhere: () => this.#channelsOn(agentId).some((other) => other !== channel && isBusy(other)),
+      waitMs: this.#deps.stuckStopMs,
+    });
     const known = agentSessions.get(channel.sessionId, agentId);
     const missed = (seenId: string | null) => handoffFor({ threadId: channel.sessionId, history, seenId });
     if (known && channel.acpSessionId === known.acpSession && pooled.opened.has(known.acpSession) && channel.pooled === pooled) {
@@ -637,6 +644,10 @@ export class Turns {
       }
     }
   }
+}
+
+function isBusy(channel: SessionChannel): boolean {
+  return channel.running || channel.shells.list().some((shell) => shell.running);
 }
 
 function takenBackOf(params: SendParams): TakenBack {

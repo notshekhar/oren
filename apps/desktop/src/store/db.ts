@@ -421,6 +421,63 @@ const MIGRATIONS: readonly string[] = [
   );
   CREATE INDEX api_history_by_root ON api_history (root);
   `,
+  // 16: what the Usage page draws beyond totals. The tokens of turns no agent
+  // priced are kept apart, so an estimate covers those and never a turn that
+  // already has its cost; tokens written to a model's cache count on their own;
+  // and each day keeps which threads ran, since a count can't be added up
+  // across days. The last 24 hours read their turns, through an index by time.
+  `
+  CREATE INDEX usage_by_time ON usage (at);
+  ALTER TABLE usage ADD COLUMN cache_write_tokens INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE usage_daily ADD COLUMN cache_write_tokens INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE usage_daily ADD COLUMN unpriced_input_tokens INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE usage_daily ADD COLUMN unpriced_output_tokens INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE usage_daily ADD COLUMN unpriced_cached_tokens INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE usage_daily ADD COLUMN unpriced_cache_write_tokens INTEGER NOT NULL DEFAULT 0;
+
+  CREATE TABLE usage_daily_threads (
+    day         TEXT NOT NULL,
+    agent       TEXT NOT NULL,
+    session_id  TEXT NOT NULL,
+    PRIMARY KEY (day, agent, session_id)
+  ) WITHOUT ROWID;
+
+  UPDATE usage_daily SET unpriced_input_tokens = input_tokens, unpriced_output_tokens = output_tokens, unpriced_cached_tokens = cached_tokens
+  WHERE cost_usd IS NULL;
+  UPDATE usage_daily SET unpriced_input_tokens = missing.input, unpriced_output_tokens = missing.output, unpriced_cached_tokens = missing.cached
+  FROM (
+    SELECT date(at / 1000, 'unixepoch', 'localtime') AS day, agent, COALESCE(model, '') AS model,
+           SUM(input_tokens) AS input, SUM(output_tokens) AS output, SUM(cached_tokens) AS cached
+    FROM usage WHERE cost_usd IS NULL GROUP BY 1, 2, 3
+  ) AS missing
+  WHERE usage_daily.cost_usd IS NOT NULL
+    AND usage_daily.day = missing.day AND usage_daily.agent = missing.agent AND usage_daily.model = missing.model;
+  INSERT INTO usage_daily_threads (day, agent, session_id)
+  SELECT DISTINCT date(at / 1000, 'unixepoch', 'localtime'), agent, session_id FROM usage;
+
+  DROP TRIGGER usage_daily_insert;
+  CREATE TRIGGER usage_daily_insert AFTER INSERT ON usage BEGIN
+    INSERT INTO usage_daily (day, agent, model, turns, input_tokens, output_tokens, cached_tokens, cache_write_tokens, cost_usd,
+                             unpriced_input_tokens, unpriced_output_tokens, unpriced_cached_tokens, unpriced_cache_write_tokens)
+    VALUES (date(NEW.at / 1000, 'unixepoch', 'localtime'), NEW.agent, COALESCE(NEW.model, ''), 1,
+            NEW.input_tokens, NEW.output_tokens, NEW.cached_tokens, NEW.cache_write_tokens, NEW.cost_usd,
+            iif(NEW.cost_usd IS NULL, NEW.input_tokens, 0), iif(NEW.cost_usd IS NULL, NEW.output_tokens, 0),
+            iif(NEW.cost_usd IS NULL, NEW.cached_tokens, 0), iif(NEW.cost_usd IS NULL, NEW.cache_write_tokens, 0))
+    ON CONFLICT (day, agent, model) DO UPDATE SET
+      turns = turns + 1,
+      input_tokens = input_tokens + excluded.input_tokens,
+      output_tokens = output_tokens + excluded.output_tokens,
+      cached_tokens = cached_tokens + excluded.cached_tokens,
+      cache_write_tokens = cache_write_tokens + excluded.cache_write_tokens,
+      cost_usd = CASE WHEN excluded.cost_usd IS NULL THEN cost_usd ELSE COALESCE(cost_usd, 0) + excluded.cost_usd END,
+      unpriced_input_tokens = unpriced_input_tokens + excluded.unpriced_input_tokens,
+      unpriced_output_tokens = unpriced_output_tokens + excluded.unpriced_output_tokens,
+      unpriced_cached_tokens = unpriced_cached_tokens + excluded.unpriced_cached_tokens,
+      unpriced_cache_write_tokens = unpriced_cache_write_tokens + excluded.unpriced_cache_write_tokens;
+    INSERT OR IGNORE INTO usage_daily_threads (day, agent, session_id)
+    VALUES (date(NEW.at / 1000, 'unixepoch', 'localtime'), NEW.agent, NEW.session_id);
+  END;
+  `,
 ];
 
 export function openDatabase(path: string): DatabaseSync {

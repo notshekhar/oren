@@ -60,6 +60,8 @@ import { OptionsReader } from "./knownOptions.js";
 import { LiveSessions, type LoadFill } from "./live.js";
 import { MessageImages } from "./messageImages.js";
 import { threadMcpServers, type OrenServerFor } from "./mcpServers.js";
+import type { ModelPrices } from "./modelPrices.js";
+import { QuotaReader, type ReadQuota } from "./quotaReader.js";
 import { type AppSetting, SettingsCatalog } from "./settingsCatalog.js";
 import { Subthreads } from "./subthreads.js";
 import { setThreadArchived } from "./threadArchive.js";
@@ -79,6 +81,12 @@ export interface OrenCoreOptions {
   readonly threadIdleMs?: number;
   /** How long a stopped turn waits for its agent to end it (core/turns.ts). */
   readonly stopGraceMs?: number;
+  /** How long the next turn waits for an agent still stopping the last one (core/stuckStop.ts). */
+  readonly stuckStopMs?: number;
+  /** API prices, for turns whose agent reports no cost; none are estimated without it. */
+  readonly modelPrices?: ModelPrices;
+  /** Plan limits read outside the adapter, for an agent whose adapter reports none; undefined for any other. */
+  readonly readQuota?: ReadQuota;
   /** Settings → Agents: installing, updating and signing in to agents. */
   readonly agents?: Omit<AgentHost, "changed">;
   /** Settings → Skills; agents get no skills from oren without it. */
@@ -192,6 +200,7 @@ export class OrenCore extends EventEmitter<{ notification: [Notification] }> {
       programMissing: (agentId) => options.agents?.programs?.isMissing(agentId) ?? false,
       ...(options.now ? { now: options.now } : {}),
       ...(options.stopGraceMs === undefined ? {} : { stopGraceMs: options.stopGraceMs }),
+      stuckStopMs: options.stuckStopMs,
     });
     subthreads = new Subthreads({ store: options.store, live: this.#live, turns, ...(options.now ? { now: options.now } : {}) });
     const followUp = turns.followUp.bind(turns);
@@ -226,6 +235,8 @@ export class OrenCore extends EventEmitter<{ notification: [Notification] }> {
       live: this.#live,
       prompts,
       pool: this.#pool,
+      ...(options.modelPrices ? { modelPrices: options.modelPrices } : {}),
+      quotaReader: new QuotaReader(options.readQuota ?? (() => undefined), this.#pool),
       optionsReader: new OptionsReader({
         settings: options.store.settings,
         pool: this.#pool,

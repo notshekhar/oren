@@ -1386,6 +1386,7 @@ html[data-composer-drop] [data-chat-column]::after {
 /* Scrollbar styling */
 ::-webkit-scrollbar {
   width: var(--app-scrollbar-width);
+  height: var(--app-scrollbar-width);
 }
 
 ::-webkit-scrollbar-track {

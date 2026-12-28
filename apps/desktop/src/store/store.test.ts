@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
 import { openStore, type Store } from "./index.js";
+import type { UsageSlice } from "./usage.js";
 
 const dirs: string[] = [];
 const opened: Store[] = [];
@@ -72,7 +73,8 @@ describe("sessions", () => {
     expect(store.messages.list("a")).toEqual([]);
     expect(store.usage.forSession("a").turns).toBe(0);
     // Money spent stays spent: Usage's totals keep a deleted thread's turns.
-    expect(store.usage.costStats().lifetimeUsd).toBe(0.5);
+    expect(store.usage.totals()[0]?.costUsd).toBe(0.5);
+    expect(store.usage.threadsSinceDay("").total).toBe(1);
   });
 
   test("projects group active sessions by folder", () => {
@@ -143,32 +145,6 @@ describe("usage totals", () => {
     costUsd,
   });
 
-  test("today, the last 7 days, the month and lifetime split by the local calendar", () => {
-    let now = noon(2026, 11, 20);
-    const { store } = freshStore(() => now);
-    store.sessions.create(session("a"));
-    store.usage.record(turn(1)); // Nov 20: lifetime only
-    now = noon(2026, 12, 3);
-    store.usage.record(turn(2)); // Dec 3: month, not the last 7 days
-    now = noon(2026, 12, 15);
-    store.usage.record(turn(4)); // Dec 15: last 7 days
-    now = noon(2026, 12, 18);
-    store.usage.record(turn(8)); // today
-    store.usage.record(turn(null, "codex-cli")); // tokens, no price
-    expect(store.usage.costStats()).toEqual({
-      todayUsd: 8,
-      last7Usd: 12,
-      monthUsd: 14,
-      lifetimeUsd: 15,
-      lifetimeTokens: 750,
-      lifetimeTurns: 5,
-      byAgent: [
-        { agent: "claude-code", usd: 15, tokens: 600, turns: 4 },
-        { agent: "codex-cli", usd: null, tokens: 150, turns: 1 },
-      ],
-    });
-  });
-
   test("tokens add up per local day for the heatmap", () => {
     let now = noon(2026, 12, 17);
     const { store } = freshStore(() => now);
@@ -177,10 +153,10 @@ describe("usage totals", () => {
     now += HOUR;
     store.usage.record(turn(1));
     now = noon(2026, 12, 18);
-    store.usage.record(turn(1));
+    store.usage.record({ ...turn(1), cachedTokens: 1000, cacheWriteTokens: 200 });
     expect([...store.usage.dailyTokens()]).toEqual([
       ["2026-12-17", 300],
-      ["2026-12-18", 150],
+      ["2026-12-18", 1350],
     ]);
   });
 
@@ -195,17 +171,32 @@ describe("usage totals", () => {
     const raw = store.db
       .prepare("SELECT COUNT(*) AS turns, SUM(input_tokens + output_tokens) AS tokens, SUM(cost_usd) AS usd FROM usage")
       .get() as { turns: number; tokens: number; usd: number };
-    const stats = store.usage.costStats();
-    expect(stats.lifetimeTurns).toBe(raw.turns);
-    expect(stats.lifetimeTokens).toBe(raw.tokens);
-    expect(stats.lifetimeUsd).toBeCloseTo(raw.usd, 9);
+    const [total] = store.usage.totals();
+    expect(total?.turns).toBe(raw.turns);
+    expect(total!.inputTokens + total!.outputTokens).toBe(raw.tokens);
+    expect(total?.costUsd).toBeCloseTo(raw.usd, 9);
+
+    // The day's rollup and the hours' own read agree, unpriced tokens included.
+    const { unpriced } = store.db.prepare("SELECT SUM(input_tokens) AS unpriced FROM usage WHERE cost_usd IS NULL").get() as { unpriced: number };
+    const sum = (slices: readonly UsageSlice[], key: "turns" | "unpricedInputTokens") => slices.reduce((all, slice) => all + slice[key], 0);
+    for (const slices of [store.usage.daySlices(""), store.usage.hourSlices(noon(2026, 12, 1))]) {
+      expect([sum(slices, "turns"), sum(slices, "unpricedInputTokens")]).toEqual([raw.turns, unpriced]);
+    }
   });
 });
 
-const UNDO_14_TO_15 = "DROP TABLE api_project_collections; DROP TABLE api_collections; DROP TABLE api_secrets; DROP TABLE api_history;";
-/** Undoes migrations 15 and 14 (API collections), 13 and 12 (database connections), 11 (machines), 10 (running costs), 9 (automation), 8 (goals, interrupted turns, snooze) and 7 (worktrees and checkpoints), so a test can rebuild an older schema. */
-const UNDO_7_TO_15 =
-  `${UNDO_14_TO_15} DROP TABLE database_connections; DROP TABLE machines; DROP TABLE paired_devices; ` +
+/** Undoes migration 16 (the Usage page's own columns); its trigger goes too, as it writes them. */
+const UNDO_16 =
+  "DROP TRIGGER usage_daily_insert; DROP TABLE usage_daily_threads; DROP INDEX usage_by_time; ALTER TABLE usage DROP COLUMN cache_write_tokens; " +
+  ["cache_write", "unpriced_input", "unpriced_output", "unpriced_cached", "unpriced_cache_write"]
+    .map((name) => `ALTER TABLE usage_daily DROP COLUMN ${name}_tokens;`)
+    .join(" ");
+/** The trigger as migration 5 made it, for a test that stops short of undoing that. */
+const OLD_TRIGGER = "CREATE TRIGGER usage_daily_insert AFTER INSERT ON usage BEGIN SELECT 1; END;";
+const UNDO_14_TO_16 = `${UNDO_16} DROP TABLE api_project_collections; DROP TABLE api_collections; DROP TABLE api_secrets; DROP TABLE api_history;`;
+/** Undoes migrations 16 (usage), 15 and 14 (API collections), 13 and 12 (database connections), 11 (machines), 10 (running costs), 9 (automation), 8 (goals, interrupted turns, snooze) and 7 (worktrees and checkpoints), so a test can rebuild an older schema. */
+const UNDO_7_TO_16 =
+  `${UNDO_14_TO_16} DROP TABLE database_connections; DROP TABLE machines; DROP TABLE paired_devices; ` +
   "ALTER TABLE agent_sessions DROP COLUMN cost_total; " +
   "DROP TABLE workflow_runs; DROP TABLE workflows; DROP TABLE webhook_deliveries; DROP TABLE scheduled_task_runs; DROP TABLE scheduled_tasks; " +
   "DROP TABLE goals; DROP TABLE interrupted_turns; ALTER TABLE sessions DROP COLUMN snoozed_until; ALTER TABLE sessions DROP COLUMN snoozed_at; " +
@@ -237,6 +228,7 @@ describe("migrations", () => {
 
     // Back to schema 14, as a dev build of oren left it.
     const raw = new DatabaseSync(path);
+    raw.exec(UNDO_16 + OLD_TRIGGER);
     raw.exec("DROP TABLE api_project_collections; DROP INDEX api_history_by_root; ALTER TABLE api_collections ADD COLUMN opened_at INTEGER NOT NULL DEFAULT 0; PRAGMA user_version = 14;");
     raw.close();
 
@@ -254,8 +246,8 @@ describe("migrations", () => {
 
     // Back to schema 3: an artifact row with no cwd, as oren wrote them then.
     const raw = new DatabaseSync(path);
-    raw.exec(UNDO_7_TO_15);
-    raw.exec("DROP TABLE agent_sessions; DROP TRIGGER usage_daily_insert; DROP TABLE usage_daily; DROP INDEX usage_by_session;");
+    raw.exec(UNDO_7_TO_16);
+    raw.exec("DROP TABLE agent_sessions; DROP TABLE usage_daily; DROP INDEX usage_by_session;");
     raw.exec("DROP INDEX artifacts_by_cwd; ALTER TABLE artifacts DROP COLUMN cwd; PRAGMA user_version = 3;");
     raw.exec("INSERT INTO artifacts (id, session_id, title, kind, content, created_at, updated_at) VALUES ('x', 'a', 'Old', 'html', '<p/>', 1, 1)");
     raw.close();
@@ -276,8 +268,8 @@ describe("migrations", () => {
 
     // Back to schema 4: the turns are there, the rollup and its trigger are not.
     const raw = new DatabaseSync(path);
-    raw.exec(UNDO_7_TO_15);
-    raw.exec("DROP TABLE agent_sessions; DROP TRIGGER usage_daily_insert; DROP TABLE usage_daily; DROP INDEX usage_by_session; PRAGMA user_version = 4;");
+    raw.exec(UNDO_7_TO_16);
+    raw.exec("DROP TABLE agent_sessions; DROP TABLE usage_daily; DROP INDEX usage_by_session; PRAGMA user_version = 4;");
     raw.close();
 
     const again = openStore(path, () => new Date(2026, 11, 18, 13).getTime());
@@ -286,7 +278,30 @@ describe("migrations", () => {
       { agent: "claude-code", model: null, turns: 2, inputTokens: 14, outputTokens: 6, cachedTokens: 2, costUsd: 0.75 },
     ]);
     again.usage.record({ ...old, costUsd: 1 });
-    expect(again.usage.costStats().todayUsd).toBe(1.75);
+    expect(again.usage.totals()[0]?.costUsd).toBe(1.75);
+  });
+
+  test("turns from before the Usage page's own totals are split into priced and not", () => {
+    const { store, path } = freshStore(() => new Date(2026, 11, 18, 12).getTime());
+    store.sessions.create(session("a"));
+    const turn = { sessionId: "a", agent: "codex-cli", model: "gpt", inputTokens: 7, outputTokens: 3, cachedTokens: 1 };
+    store.usage.record({ ...turn, costUsd: null });
+    store.usage.record({ ...turn, costUsd: 0.5 });
+    store.usage.record({ ...turn, model: "never-priced", costUsd: null });
+    store.db.close();
+    opened.splice(opened.indexOf(store), 1);
+    const raw = new DatabaseSync(path);
+    raw.exec(`${UNDO_16} ${OLD_TRIGGER} PRAGMA user_version = 15;`);
+    raw.close();
+
+    const again = openStore(path, () => new Date(2026, 11, 18, 13).getTime());
+    opened.push(again);
+    again.usage.record({ ...turn, costUsd: null, cacheWriteTokens: 4 });
+    expect(again.usage.daySlices("").map((s) => [s.model, s.turns, s.costUsd, s.unpricedInputTokens, s.unpricedCacheWriteTokens])).toEqual([
+      ["gpt", 3, 0.5, 14, 4],
+      ["never-priced", 1, null, 7, 0],
+    ]);
+    expect(again.usage.threadsSinceDay("2026-12-18")).toEqual({ total: 1, byAgent: { "codex-cli": 1 } });
   });
 
   test("a thread's agent session from before sessions were kept per agent has seen the whole thread", () => {
@@ -301,8 +316,8 @@ describe("migrations", () => {
 
     // Back to schema 5: one agent session per thread, in the sessions row.
     const raw = new DatabaseSync(path);
-    raw.exec(UNDO_7_TO_15);
-    raw.exec("DROP TABLE agent_sessions; PRAGMA user_version = 5;");
+    raw.exec(UNDO_7_TO_16);
+    raw.exec(`DROP TABLE agent_sessions; ${OLD_TRIGGER} PRAGMA user_version = 5;`);
     raw.close();
 
     const again = openStore(path);
@@ -325,7 +340,7 @@ describe("migrations", () => {
     store.db.close();
     opened.splice(opened.indexOf(store), 1);
     const raw = new DatabaseSync(path);
-    raw.exec(UNDO_14_TO_15);
+    raw.exec(UNDO_14_TO_16 + OLD_TRIGGER);
     raw.exec("DROP TABLE database_connections; DROP TABLE machines; DROP TABLE paired_devices; ALTER TABLE agent_sessions DROP COLUMN cost_total; PRAGMA user_version = 9;");
     raw.close();
 
