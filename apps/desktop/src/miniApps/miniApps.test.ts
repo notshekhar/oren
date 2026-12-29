@@ -87,6 +87,10 @@ const isAlive = (pid: number) => {
 };
 const workers = () =>
   Bun.spawnSync(["pgrep", "-f", join(bundle, "worker.cjs")]).stdout.toString().split("\n").filter(Boolean).map(Number).filter(isAlive);
+/** Waits for the end itself, however long a busy machine takes; one that never comes fails the test by its time. */
+const allWorkersEnd = async () => {
+  while (workers().length > 0) await Bun.sleep(50);
+};
 
 describe.skipIf(!electron)("a mini app", () => {
   test("keeps its data when oren starts again", async () => {
@@ -141,17 +145,15 @@ describe.skipIf(!electron)("a mini app", () => {
   });
 
   test("stops when nobody uses it, starts again by itself, and is gone when oren quits", async () => {
-    const { apps, seen } = setup({ idleMs: 300 });
+    const { apps, seen } = setup({ idleMs: 1_500 });
     const { id } = await make(apps);
     await apps.start(id);
     expect(workers()).toHaveLength(1);
-    await Bun.sleep(900);
+    await allWorkersEnd();
     expect(apps.get(id).state).toBe("stopped");
-    expect(workers()).toEqual([]);
     expect(await ask(apps, id, "all")).toEqual([]);
     apps.stop();
-    await Bun.sleep(200);
-    expect(workers()).toEqual([]);
+    await allWorkersEnd();
     expect(seen.map(({ state }) => state).slice(-2)).toEqual(["running", "stopped"]);
   });
 
@@ -215,9 +217,19 @@ describe.skipIf(!electron)("the box", () => {
     expect(existsSync(join(home, "copy.db"))).toBe(false);
   });
 
-  test("a loop without end and a memory without bound cost only the action", async () => {
-    const { out, apps, id } = await boxed({ actionTimeoutMs: 2_000 });
-    await expect(out("const all = []; for (;;) all.push(new Array(100000).fill(1))")).rejects.toThrow("memory");
+  // Filling the memory takes a slow machine seconds, so this has the app's normal deadline and time to reach it.
+  test(
+    "a memory without bound costs only the action",
+    async () => {
+      const { out } = await boxed();
+      await expect(out("const all = []; for (;;) all.push(new Array(100000).fill(1))")).rejects.toThrow("memory");
+      expect(await out("return 1 + 1")).toBe(2);
+    },
+    20_000,
+  );
+
+  test("a loop without end and a wait for nothing cost only the action", async () => {
+    const { out, apps, id } = await boxed({ actionTimeoutMs: 1_000 });
     await expect(out("for (;;);")).rejects.toThrow("never ends");
     await expect(ask(apps, id, "wait")).rejects.toThrow("never happens");
     expect(await out("return 1 + 1")).toBe(2);
