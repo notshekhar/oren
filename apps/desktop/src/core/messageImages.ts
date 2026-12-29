@@ -2,7 +2,8 @@
  * A thread's images, kept as files under oren's home: the ones the person sent
  * with a message, and the ones its tools returned (acp/imageOutput.ts). So the
  * thread still shows them after a restart, and after an agent's temporary
- * screenshot is gone. A thread moved from another machine keeps the files it
+ * screenshot is gone. The pages its agent shows (mcp/tools/pages.ts) are kept
+ * beside them. A thread moved from another machine keeps the files it
  * mentions here too (threadMove.ts). Only the paths go into the transcript — an
  * `attached-images` event, or the call's output; the bytes would bloat every
  * replay. The renderer

@@ -1,8 +1,10 @@
+import { readUiSubmission } from "@oren/genui/submission";
 import { CornerDownLeftIcon, ImageIcon, XIcon } from "lucide-react";
 
 import type { QueuedTurn } from "../../queuedTurnsStore";
 import { cn } from "~/lib/utils";
 import { Button } from "../ui/button";
+import { SubmissionLine } from "./submission/SubmissionCard";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 
 /**
@@ -57,7 +59,7 @@ export function ComposerQueuedTurns({
               {/* Collapsed to one line: the composer already showed the user
                   what they typed, and a queue that grows a paragraph tall
                   pushes the input off the screen. */}
-              {turn.text.trim().replace(/\s+/g, " ") || "Attachment"}
+              <QueuedText text={turn.text} />
             </span>
             {turn.attachmentCount > 0 && (
               <span
@@ -109,4 +111,10 @@ export function ComposerQueuedTurns({
       </ul>
     </div>
   );
+}
+
+function QueuedText({ text }: { readonly text: string }) {
+  const submission = readUiSubmission(text);
+  if (submission) return <SubmissionLine submission={submission} />;
+  return text.trim().replace(/\s+/g, " ") || "Attachment";
 }

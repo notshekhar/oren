@@ -1,3 +1,4 @@
+import { formatUiSubmission } from "@oren/genui/submission";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
@@ -58,6 +59,17 @@ describe("ComposerQueuedTurns", () => {
       <ComposerQueuedTurns turns={[turn("a", "  one\n\ntwo   three  ")]} onCancel={() => {}} />,
     );
     expect(markup).toContain("one two three");
+  });
+
+  it("shows a submitted form as what was filled in, not as the data behind it", () => {
+    const text = formatUiSubmission("Message the chat", { result: "Send to chat", state: { message: "Sketch the picker" } });
+    const markup = renderToStaticMarkup(
+      <ComposerQueuedTurns turns={[turn("a", text)]} onCancel={() => {}} />,
+    );
+    expect(markup).toContain("Message the chat");
+    expect(markup).toContain("Sketch the picker");
+    expect(markup).not.toContain("submitted");
+    expect(markup).not.toContain("{");
   });
 
   it("labels an attachment-only message rather than showing an empty row", () => {

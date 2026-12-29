@@ -1,9 +1,11 @@
 import type { MessageId } from "@loop/contracts";
+import { readUiSubmission } from "@oren/genui/submission";
 import { use } from "react";
 import { Undo2Icon } from "lucide-react";
 import { Button } from "../../ui/button";
 import { buildExpandedImagePreview } from "../ExpandedImagePreview";
 import { MessageCopyButton } from "../MessageCopyButton";
+import { SubmissionCard } from "../submission/SubmissionCard";
 import { PromptVersionSwitcher } from "../../loop/BranchControls";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../../ui/tooltip";
 import { extractTrailingElementContexts } from "~/lib/elementContext";
@@ -46,6 +48,7 @@ export function UserTimelineRow({ row }: { row: TimelineRowOf<"message"> }) {
   const previewImages = userImages.filter((image) => image.name.startsWith("preview-annotation-"));
   const regularImages = userImages.filter((image) => !image.name.startsWith("preview-annotation-"));
   const queued = row.message.queued === true;
+  const submission = readUiSubmission(text);
   // Without the profile picture nothing marks the message as yours, so it gets
   // a soft fill. The fill reaches into the empty picture slot; the text stays put.
   const showAvatar = useClientSettings((settings) => settings.showProfileAvatar);
@@ -56,7 +59,8 @@ export function UserTimelineRow({ row }: { row: TimelineRowOf<"message"> }) {
       <div
         className={cn(
           "relative min-w-0 max-w-full",
-          !showAvatar && "-ms-3 w-fit max-w-[calc(100%+0.75rem)] rounded-lg bg-muted/70 px-3 py-1.5",
+          // A submitted form is a card already, so it needs no fill of its own.
+          !showAvatar && !submission && "-ms-3 w-fit max-w-[calc(100%+0.75rem)] rounded-lg bg-muted/70 px-3 py-1.5",
           queued && "italic opacity-55",
         )}
       >
@@ -78,11 +82,15 @@ export function UserTimelineRow({ row }: { row: TimelineRowOf<"message"> }) {
             ))}
           </div>
         ) : null}
-        <CollapsibleUserMessageBody
-          text={text}
-          skills={ctx.skills}
-          markdownCwd={ctx.markdownCwd}
-        />
+        {submission ? (
+          <SubmissionCard submission={submission} />
+        ) : (
+          <CollapsibleUserMessageBody
+            text={text}
+            skills={ctx.skills}
+            markdownCwd={ctx.markdownCwd}
+          />
+        )}
       </div>
       <UserMessageActions row={row} />
     </div>

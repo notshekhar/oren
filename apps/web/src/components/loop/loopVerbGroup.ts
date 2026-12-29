@@ -11,6 +11,7 @@
 
 import { generatedImageOf } from "../../lib/localImage";
 import { loopHandoffOf, loopTerminalOf, loopThinkingOf, loopToolOf } from "./loopEntry";
+import { HTML_PREVIEW_TOOL } from "./page/pageCall";
 import { SUBTHREAD_START_TOOL } from "./subthreadTools";
 
 /** A kind's grammar: the phrase a run says it with, for a count of calls. */
@@ -62,6 +63,8 @@ const KIND = {
   // oren's own tools draw something of their own (an artifact, a setting, a
   // thread), so each keeps its row where the agent called it.
   oren: { phrase: counted("used", "an oren tool", "oren tools"), folds: false },
+  // The agent looking at a page of its own before it shows it.
+  pageCheck: { phrase: counted("checked", "a page", "pages"), folds: true },
   // oren's guides only brief the agent (how to draw UI, which models a
   // subthread can use): nothing to show, so they fold, named for what they are.
   orenGuide: { phrase: counted("read", "oren's guide", "oren's guides"), folds: true },
@@ -105,11 +108,16 @@ export function isPlanSurface(toolName: string): boolean {
 /** oren's MCP server is `oren`, so its tools arrive as `oren__<tool>`. */
 const OREN_TOOL_PREFIX = "oren__";
 
-/** oren's tools that only brief the agent: nothing to show, so they fold like any call. */
-const OREN_BRIEFING_TOOLS: ReadonlySet<string> = new Set(["oren__ui_guide", "oren__thread_agents"]);
+/** oren's tools that only the agent has a use for: nothing to show, so they fold like any call. */
+const OREN_FOLDED_TOOLS: Readonly<Record<string, VerbGroupKindId>> = {
+  // Gone since pages replaced it; older threads still hold calls of it.
+  oren__ui_guide: "orenGuide",
+  oren__thread_agents: "orenGuide",
+  [HTML_PREVIEW_TOOL]: "pageCheck",
+};
 
 function isOrenToolName(toolName: string): boolean {
-  return toolName.startsWith(OREN_TOOL_PREFIX) && !OREN_BRIEFING_TOOLS.has(toolName);
+  return toolName.startsWith(OREN_TOOL_PREFIX);
 }
 
 /** MCP tools arrive namespaced as `server__tool`. */
@@ -119,10 +127,9 @@ function isMcpToolName(toolName: string): boolean {
 
 /** The kind id for a tool name — see the layering note in the CLI module. */
 export function kindIdOf(toolName: string): VerbGroupKindId {
-  const builtin = BUILTIN[toolName];
-  if (builtin) return builtin;
+  const known = BUILTIN[toolName] ?? OREN_FOLDED_TOOLS[toolName];
+  if (known) return known;
   if (toolName === SUBTHREAD_START_TOOL) return "subthread";
-  if (OREN_BRIEFING_TOOLS.has(toolName)) return "orenGuide";
   if (isOrenToolName(toolName)) return "oren";
   // Not ours: say where it came from and nothing more.
   return isMcpToolName(toolName) ? "mcp" : "extension";

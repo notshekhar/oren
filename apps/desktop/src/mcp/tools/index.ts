@@ -11,11 +11,21 @@ import { artifactTools, type ArtifactChanged } from "./artifacts.js";
 import { databaseTools } from "./databases.js";
 import { goalTools, type GoalReport } from "./goal.js";
 import { deviceTools, type DeviceUsed } from "./devices.js";
+import { pageTools, type PageToolDeps } from "./pages.js";
 import { settingsTools } from "./settings.js";
 import { threadTools } from "./threads.js";
 import { uiTools } from "./ui.js";
 
+/**
+ * Agents show pages (pages.ts) instead of ```spec blocks, so `ui_guide` is
+ * kept but not offered. To offer it again, turn this on and name the tool in
+ * OREN_INSTRUCTIONS; the chat still draws the blocks.
+ */
+const OFFER_UI_GUIDE: boolean = false;
+
 export interface OrenToolDeps {
+  /** Pages shown in the thread; absent when oren runs without a window to check them in (tests). */
+  readonly pages?: PageToolDeps;
   readonly store: Store;
   readonly subthreads: Subthreads;
   /** Whether a thread's turn is running, for lists that show it. */
@@ -36,7 +46,8 @@ export interface OrenToolDeps {
 
 export function orenTools(deps: OrenToolDeps): OrenTool[] {
   return [
-    ...uiTools(),
+    ...(OFFER_UI_GUIDE ? uiTools() : []),
+    ...(deps.pages ? pageTools(deps.pages) : []),
     ...artifactTools(deps.store, deps.artifactChanged),
     ...threadTools({ subthreads: deps.subthreads, store: deps.store, running: deps.running, archive: deps.archive }),
     ...databaseTools(deps.databases),

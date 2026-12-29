@@ -240,6 +240,23 @@ describe("MessagesTimeline", () => {
     expect(fadedMarkup).toContain("chat-timeline-scroll-fade");
   });
 
+  it("draws a submitted form as a card, waiting or read, and leaves words around one alone", () => {
+    const draw = (text: string, queued: boolean) => {
+      const entry = buildUserTimelineEntry(text);
+      return renderToStaticMarkup(
+        <MessagesTimeline {...buildProps()} timelineEntries={[{ ...entry, message: { ...entry.message, queued } }]} />,
+      );
+    };
+    const text = '[ui: Deploy] submitted\n{"result":"Ship it","state":{"region":"iad1"}}';
+    for (const queued of [false, true]) {
+      const markup = draw(text, queued);
+      expect(markup).toContain("data-ui-submission");
+      expect(markup).toContain("Region");
+      expect(markup).not.toContain("submitted");
+    }
+    expect(draw(`${text}\n\nwhat is this?`, false)).not.toContain("data-ui-submission");
+  });
+
   it("keeps assistant changed-files headers sticky below the thread header", () => {
     const assistantMessageId = MessageId.make("message-assistant-with-files");
     const turnId = TurnId.make("turn-with-files");

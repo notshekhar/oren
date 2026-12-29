@@ -45,7 +45,7 @@ export function artifactTools(store: Store, changed: ArtifactChanged): OrenTool[
       description:
         "Make an artifact: a standalone piece of work the person opens in oren's side panel — a web page (html, sandboxed, " +
         "no network), a document (markdown), an svg, a mermaid diagram, or code. Use it for things worth keeping or " +
-        "iterating on; for quick visuals inside your reply, write a ```spec UI block instead (see ui_guide).",
+        "iterating on; for quick visuals inside your reply, show a page in the thread instead (html_render).",
       inputSchema: {
         type: "object",
         properties: {

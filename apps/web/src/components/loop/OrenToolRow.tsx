@@ -1,5 +1,5 @@
 /**
- * oren's own MCP tools drawn as what they made or touched — an artifact, a
+ * oren's own MCP tools drawn as what they made or touched — a page, an artifact, a
  * thread, a setting, a database, an API request — instead of a tool line with JSON under it. Null for
  * every other tool, which keeps the ordinary row.
  */
@@ -13,6 +13,8 @@ import { PendingOrFailed } from "./orenToolParts";
 import { artifactToolCard, isArtifactLookupTool, isArtifactTool, pendingArtifactOf } from "./artifactToolCard";
 import { DatabaseToolRow, isDatabaseTool } from "./DatabaseToolRow";
 import type { LoopToolEntry } from "./loopEntry";
+import { HTML_RENDER_TOOL } from "./page/pageCall";
+import { PageToolRow } from "./page/PageToolRow";
 import { isSettingsTool, SettingsToolRow } from "./SettingsToolRow";
 import { isSubthreadTool } from "./subthreadTools";
 import { SubthreadToolRow } from "./SubthreadToolRow";
@@ -25,7 +27,8 @@ export function isOrenSurfaceTool(toolName: string): boolean {
     isSubthreadTool(toolName) ||
     isSettingsTool(toolName) ||
     isDatabaseTool(toolName) ||
-    toolName === API_COLLECTIONS_TOOL
+    toolName === API_COLLECTIONS_TOOL ||
+    toolName === HTML_RENDER_TOOL
   );
 }
 
@@ -52,5 +55,6 @@ export const OrenToolRow = memo(function OrenToolRow({
   if (isSettingsTool(tool.name)) return <SettingsToolRow tool={tool} />;
   if (isDatabaseTool(tool.name)) return <DatabaseToolRow tool={tool} />;
   if (tool.name === API_COLLECTIONS_TOOL) return <ApiCollectionsToolRow tool={tool} />;
+  if (tool.name === HTML_RENDER_TOOL) return <PageToolRow environmentId={environmentId} tool={tool} />;
   return <ArtifactWriteRow tool={tool} />;
 });

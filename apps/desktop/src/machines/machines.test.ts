@@ -360,7 +360,7 @@ describe("the other machine's workspace", () => {
       data: { $bytes: "AQL/" },
       mimeType: "image/png",
     });
-    expect(await laptop.machines.readImage(id, "/a.png")).toEqual(Buffer.from([1, 2, 255]));
+    expect(await laptop.machines.readFile(id, "/a.png")).toEqual(Buffer.from([1, 2, 255]));
     expect(laptop.host.calls).toEqual([]);
     await expect(laptop.machines.call("workspace.nope", {}, id)).rejects.toThrow("Method not found");
   });

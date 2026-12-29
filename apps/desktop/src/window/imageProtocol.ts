@@ -31,7 +31,7 @@ const IMAGE_TYPES: Readonly<Record<string, string>> = {
 
 const THIS_MACHINE = "local";
 
-/** Bytes of an image on another machine: a thread there shows that machine's files. */
+/** Bytes of a file on another machine: a thread there shows that machine's images and pages. */
 export type ReadElsewhere = (machineId: string, path: string) => Promise<Uint8Array | null>;
 
 /** Call once the app is ready. */

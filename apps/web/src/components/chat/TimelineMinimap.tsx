@@ -10,6 +10,7 @@
  * animate only transform and opacity, only those on the rail are drawn, and
  * preview text is cleaned only when it is shown.
  */
+import { readUiSubmission } from "@oren/genui/submission";
 import { type CSSProperties, type KeyboardEvent, type MouseEvent, useMemo, useState } from "react";
 
 import { cn } from "~/lib/utils";
@@ -23,6 +24,7 @@ import {
   TIMELINE_MINIMAP_ITEM_SPACING,
   TIMELINE_MINIMAP_MIN_ITEMS,
 } from "./timeline/minimapGeometry";
+import { submissionText } from "./submission/submissionFields";
 import type { TimelineMinimapItem } from "./timeline/minimapItems";
 import { useMinimapRail } from "./timeline/useMinimapRail";
 import type { MinimapGutter } from "./timeline/useTimelineMinimap";
@@ -35,8 +37,14 @@ function compactPreview(text: string | null | undefined) {
   return compact.length > 0 ? compact : null;
 }
 
+/** A submitted form reads as what was filled in, as it does in the thread. */
+function userPreview(text: string | null) {
+  const submission = text === null ? null : readUiSubmission(text);
+  return compactPreview(submission ? `${submission.title} · ${submissionText(submission)}` : text);
+}
+
 function previewOf(item: TimelineMinimapItem): TimelineMinimapItem {
-  return { ...item, userText: compactPreview(item.userText), assistantText: compactPreview(item.assistantText) };
+  return { ...item, userText: userPreview(item.userText), assistantText: compactPreview(item.assistantText) };
 }
 
 function targetsPreview(target: EventTarget): boolean {

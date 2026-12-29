@@ -146,8 +146,8 @@ export class Machines extends EventEmitter<MachinesEvents> {
     for (const machine of this.#machines.values()) machine.wake();
   }
 
-  /** Bytes of an image on another machine (window/imageProtocol.ts). */
-  async readImage(machineId: string, path: string): Promise<Uint8Array | null> {
+  /** Bytes of an image or a page on another machine (window/imageProtocol.ts, window/pageProtocol.ts). */
+  async readFile(machineId: string, path: string): Promise<Uint8Array | null> {
     const answer = (await this.#machine(machineId).call(`${WORKSPACE_PREFIX}fs.readAsset`, { absolutePath: path })) as {
       data?: { $bytes?: string };
     } | null;

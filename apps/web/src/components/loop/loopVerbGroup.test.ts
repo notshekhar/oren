@@ -183,6 +183,14 @@ describe("folding a work log", () => {
     expect(drawn([item("a", "oren__ui_guide"), item("b", "read")])).toEqual(["Read oren's guide, read a file"]);
   });
 
+  it("folds an agent's look at its page, but shows the page it renders", () => {
+    expect(drawn([item("a", "read"), item("b", "oren__html_preview"), item("c", "oren__html_render")])).toEqual([
+      "Read a file, checked a page",
+      "oren__html_render",
+    ]);
+    expect(staysVisibleInFold({ loop: { tool: { name: "oren__html_render" } } })).toBe(true);
+  });
+
   it("keeps oren's surfaces on screen in a folded turn, and nothing else", () => {
     const entry = (name: string) => ({ loop: { tool: { name } } });
     expect(staysVisibleInFold(entry("oren__artifact_create"))).toBe(true);

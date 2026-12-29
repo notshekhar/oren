@@ -20,6 +20,7 @@ import { Databases } from "../databases/index.js";
 import { databaseDrivers } from "../databases/drivers.js";
 import { DatabaseSessions } from "../databases/sessions.js";
 import type { DeviceService } from "../devices/service.js";
+import type { PagePreview } from "../mcp/tools/pages.js";
 import { OREN_SERVER_NAME } from "../mcp/host.js";
 import { orenTools } from "../mcp/tools/index.js";
 import type { OrenTool } from "../mcp/protocol.js";
@@ -109,6 +110,8 @@ export interface OrenCoreOptions {
   readonly clock?: Clock;
   /** The Device panel and the agents' device tools; neither exists without it. */
   readonly devices?: DeviceService;
+  /** Draws an agent's page out of sight; the page tools don't exist without it. */
+  readonly previewPage?: PagePreview;
   /** Settings the desktop shell keeps, for oren's settings tools. */
   readonly appSettings?: readonly AppSetting[];
 }
@@ -289,6 +292,7 @@ export class OrenCore extends EventEmitter<{ notification: [Notification] }> {
       },
       artifactChanged: (artifact: ArtifactRow) => notify("artifact.changed", { sessionId: artifact.sessionId, artifact }),
       reportGoal: (sessionId, status, note) => goals.report(sessionId, status, note),
+      ...(options.previewPage ? { pages: { files: messageImages, preview: options.previewPage } } : {}),
       ...(options.devices
         ? { devices: { service: options.devices, used: (sessionId, deviceId) => notify("device.used", { sessionId, deviceId }) } }
         : {}),

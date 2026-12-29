@@ -5,9 +5,10 @@
     "type": "module",
     "main": "./src/index.ts",
     "types": "./src/index.ts",
-    "//exports": "The renderer imports only the dependency-free entries; `.` carries the catalog (zod schemas) and the prompt, which only the desktop needs.",
+    "//exports": "The renderer imports only the dependency-free entries; `.` carries the catalog (zod schemas) and the prompt, which only the desktop needs. `page` is how agents draw now; the rest is for the ```spec blocks of older threads, and for ui_guide, which is kept but not offered.",
     "exports": {
         ".": "./src/index.ts",
+        "./page": "./src/page.ts",
         "./components": "./src/components.ts",
         "./animate": "./src/animate.ts",
         "./submission": "./src/submission.ts"

@@ -56,6 +56,8 @@ import { openStore } from "./store/index.js";
 import { DEV_BUILD_FLAG } from "./window/devBuild.js";
 import { keepPreviewLinksInPanel, MainWindow } from "./window/mainWindow.js";
 import { handleImageScheme } from "./window/imageProtocol.js";
+import { previewPage } from "./window/pagePreview.js";
+import { handlePageScheme } from "./window/pageProtocol.js";
 import { handleRendererScheme, registerRendererScheme, RENDERER_ORIGIN } from "./window/rendererProtocol.js";
 
 registerRendererScheme();
@@ -138,6 +140,7 @@ const core = new OrenCore({
   apiScriptWorker: resolve(distDirectory, "apis", "scriptWorker.cjs"),
   trash: (path) => shell.trashItem(path),
   connect: connectAgent,
+  previewPage,
   modelPrices: new ModelPrices(join(orenHome, "model-prices.json")),
   readQuota: (agentId) =>
     kindOf(store.settings, agentId) === ANTIGRAVITY
@@ -269,7 +272,8 @@ app.whenReady().then(() => {
   // still spin up a core and a window before the process went away.
   if (!gotSingleInstanceLock) return;
   handleRendererScheme(rendererDirectory);
-  handleImageScheme((machineId, path) => machines.readImage(machineId, path));
+  handleImageScheme((machineId, path) => machines.readFile(machineId, path));
+  handlePageScheme((machineId, path) => machines.readFile(machineId, path));
   app.on("web-contents-created", (_event, contents) => keepPreviewLinksInPanel(contents));
 
   const alerts = backgroundAlerts({
