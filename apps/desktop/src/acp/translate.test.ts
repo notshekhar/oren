@@ -7,10 +7,10 @@ import { describe, expect, test } from "bun:test";
 import type { SessionUpdate } from "@agentclientprotocol/sdk";
 import { applyEvents, emptyTranscript, isToolPart, type TranscriptEvent } from "@oren/transcript";
 
-import { TurnTranslator } from "./translate.js";
+import { TurnTranslator, type TranslatorOptions } from "./translate.js";
 
-function run(updates: readonly unknown[]): { events: TranscriptEvent[]; parts: unknown[] } {
-  const translator = new TurnTranslator();
+function run(updates: readonly unknown[], options: TranslatorOptions = {}): { events: TranscriptEvent[]; parts: unknown[] } {
+  const translator = new TurnTranslator(options);
   const events = [
     ...updates.flatMap((update) => translator.translate(update as SessionUpdate)),
     ...translator.finish(),
@@ -189,5 +189,24 @@ describe("Antigravity's checklist", () => {
   test("a tool of the same name with other input is still a row", () => {
     const { parts } = run(call("c1", { rows: 3 }));
     expect(parts.filter((part) => isToolPart(part as never))).toHaveLength(1);
+  });
+});
+
+describe("a loop turn", () => {
+  test("keeps loop's own tool names and inputs, whatever kind ACP files them under", () => {
+    const { events } = run(
+      [
+        { sessionUpdate: "tool_call", toolCallId: "t1", name: "find", title: "Find *.ts", kind: "search", status: "in_progress", rawInput: { pattern: "*.ts" } },
+        { sessionUpdate: "tool_call", toolCallId: "t2", name: "shells", title: "shells", kind: "execute", status: "in_progress", rawInput: { action: "list" } },
+        { sessionUpdate: "tool_call", toolCallId: "t3", name: "mcp__oren__settings_get", title: "mcp__oren__settings_get", kind: "other", status: "in_progress", rawInput: {} },
+        { sessionUpdate: "tool_call_update", toolCallId: "t3", status: "completed", rawOutput: "ok" },
+      ],
+      { fromLoop: true },
+    );
+    expect(events.filter((event) => event.type === "tool-call").map((event) => event.data)).toEqual([
+      { toolCallId: "t1", toolName: "find", input: { pattern: "*.ts" } },
+      { toolCallId: "t2", toolName: "shells", input: { action: "list" } },
+      { toolCallId: "t3", toolName: "oren__settings_get", input: {} },
+    ]);
   });
 });

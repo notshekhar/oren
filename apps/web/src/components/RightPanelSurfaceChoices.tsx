@@ -1,7 +1,7 @@
 /** What can be opened in the right panel: as cards while it is empty, and in the menu behind its +. */
 import { useAtomValue } from "@effect/atom-react";
 import type { KeybindingCommand } from "@loop/contracts";
-import { ArrowRightLeftIcon, Braces, DatabaseIcon, FileDiff, Files, Globe2, LayersIcon, type LucideIcon, Plus, Smartphone, TerminalSquare } from "lucide-react";
+import { ArrowRightLeftIcon, Braces, DatabaseIcon, FileDiff, Files, Globe2, LayersIcon, LayoutGridIcon, type LucideIcon, Plus, Smartphone, TerminalSquare } from "lucide-react";
 import type { ReactElement } from "react";
 
 import { shortcutLabelForCommand } from "~/keybindings";
@@ -11,7 +11,7 @@ import { primaryServerKeybindingsAtom } from "~/state/server";
 import { Menu, MenuItem, MenuPopup, MenuShortcut, MenuTrigger } from "./ui/menu";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "./ui/tooltip";
 
-export type AddableSurface = "browser" | "files" | "terminal" | "diff" | "artifacts" | "sandbox" | "device" | "database" | "api";
+export type AddableSurface = "browser" | "files" | "terminal" | "diff" | "artifacts" | "apps" | "sandbox" | "device" | "database" | "api";
 
 /** Opens each one; null for those that can't be opened here. */
 export type SurfaceOpeners = Readonly<Record<AddableSurface, (() => void) | null>>;
@@ -32,6 +32,7 @@ export const SURFACE_CHOICES: readonly SurfaceChoice[] = [
   { kind: "terminal", label: "Terminal", description: "Start a shell in this project.", icon: TerminalSquare, command: "terminal.toggle", disabledReason: "Terminals need a project folder in the desktop app." },
   { kind: "diff", label: "Diff", description: "Review changes in this thread.", icon: FileDiff, command: "diff.toggle", disabledReason: "Diff is only available for a project in a Git repository." },
   { kind: "artifacts", label: "Artifacts", description: "Pages, documents and code the agent made.", icon: LayersIcon, command: "rightPanel.artifacts" },
+  { kind: "apps", label: "Apps", description: "Small tools the agent made for you.", icon: LayoutGridIcon, command: "rightPanel.apps" },
   { kind: "sandbox", label: "Script Sandbox", description: "Write and run JavaScript or TypeScript.", icon: Braces, command: "rightPanel.sandbox", disabledReason: "The Script Sandbox needs a project folder in the desktop app." },
   { kind: "device", label: "Device", description: "Run an iOS Simulator or Android device.", icon: Smartphone, command: "rightPanel.device", disabledReason: "Devices are only available in the desktop app." },
   { kind: "database", label: "Database", description: "Browse tables, edit rows and run SQL.", icon: DatabaseIcon, command: "rightPanel.database" },

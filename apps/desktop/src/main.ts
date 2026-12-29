@@ -20,6 +20,7 @@ import { readAntigravityQuota } from "./agents/antigravityQuota.js";
 import { agentEnvironment } from "./agents/environment.js";
 import { AcpRegistry } from "./agents/acpRegistry.js";
 import { adapterLaunch } from "./agents/launch.js";
+import { detectLocalAgents } from "./agents/localAgents.js";
 import { NativePrograms } from "./agents/nativePrograms.js";
 import { agentSpec, ANTIGRAVITY, kindOf } from "./agents/registry.js";
 import { openInTerminal, writeTerminalScript } from "./agents/terminal.js";
@@ -55,8 +56,9 @@ import { petAppSettings } from "./pet/settings.js";
 import { openStore } from "./store/index.js";
 import { DEV_BUILD_FLAG } from "./window/devBuild.js";
 import { keepPreviewLinksInPanel, MainWindow } from "./window/mainWindow.js";
+import { handleAppScheme } from "./window/appProtocol.js";
 import { handleImageScheme } from "./window/imageProtocol.js";
-import { previewPage } from "./window/pagePreview.js";
+import { previewApp, previewPage } from "./window/pagePreview.js";
 import { handlePageScheme } from "./window/pageProtocol.js";
 import { handleRendererScheme, registerRendererScheme, RENDERER_ORIGIN } from "./window/rendererProtocol.js";
 
@@ -122,6 +124,7 @@ const connectAgent = async (agentId: string, events: AgentEvents) => {
   await programs.ready(agentId);
   return AgentConnection.open(adapterLaunch(agentSpec(store.settings, agentId), agentEnv(agentId)), events);
 };
+detectLocalAgents(agentEnv()["PATH"]);
 /** Simulators, emulators and phones for the Device panel and the agents' device tools. */
 const devices = createDeviceService({
   env: () => agentEnvironment(),
@@ -141,6 +144,11 @@ const core = new OrenCore({
   trash: (path) => shell.trashItem(path),
   connect: connectAgent,
   previewPage,
+  miniApps: {
+    root: join(orenHome, "apps"),
+    runtime: { worker: resolve(distDirectory, "miniApps", "appWorker.cjs"), execPath: process.execPath },
+    preview: previewApp,
+  },
   modelPrices: new ModelPrices(join(orenHome, "model-prices.json")),
   readQuota: (agentId) =>
     kindOf(store.settings, agentId) === ANTIGRAVITY
@@ -274,6 +282,7 @@ app.whenReady().then(() => {
   handleRendererScheme(rendererDirectory);
   handleImageScheme((machineId, path) => machines.readFile(machineId, path));
   handlePageScheme((machineId, path) => machines.readFile(machineId, path));
+  if (core.miniApps) handleAppScheme(core.miniApps);
   app.on("web-contents-created", (_event, contents) => keepPreviewLinksInPanel(contents));
 
   const alerts = backgroundAlerts({
@@ -302,6 +311,7 @@ app.whenReady().then(() => {
   // Left by earlier runs. Here, where only one oren of this profile gets to, and before any agent starts.
   programs.removeUnused();
   removeDeadSockets(orenHome);
+  void core.miniApps?.removeLeftDrafts();
   void mcpHost.start().catch((error: unknown) => console.error(`[oren mcp] could not start: ${String(error)}`));
   void core.startAutomation().catch((error: unknown) => console.error(`[oren automation] could not start: ${String(error)}`));
   connectHost(host, forward, connectTerminalPort);

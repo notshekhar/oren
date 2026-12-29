@@ -65,6 +65,8 @@ const KIND = {
   oren: { phrase: counted("used", "an oren tool", "oren tools"), folds: false },
   // The agent looking at a page of its own before it shows it.
   pageCheck: { phrase: counted("checked", "a page", "pages"), folds: true },
+  // Read before the agent changes them, which has a card of its own.
+  appLookup: { phrase: counted("read", "an app", "apps"), folds: true },
   // oren's guides only brief the agent (how to draw UI, which models a
   // subthread can use): nothing to show, so they fold, named for what they are.
   orenGuide: { phrase: counted("read", "oren's guide", "oren's guides"), folds: true },
@@ -114,6 +116,9 @@ const OREN_FOLDED_TOOLS: Readonly<Record<string, VerbGroupKindId>> = {
   oren__ui_guide: "orenGuide",
   oren__thread_agents: "orenGuide",
   [HTML_PREVIEW_TOOL]: "pageCheck",
+  oren__app_guide: "orenGuide",
+  oren__app_list: "appLookup",
+  oren__app_read: "appLookup",
 };
 
 function isOrenToolName(toolName: string): boolean {

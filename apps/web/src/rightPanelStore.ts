@@ -9,6 +9,7 @@
  */
 import { scopedThreadKey } from "@loop/runtime/environment";
 import type { ScopedThreadRef } from "@loop/contracts";
+import type { AppColor, AppIconName } from "@oren/genui/app";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 
@@ -25,6 +26,8 @@ export const RIGHT_PANEL_KINDS = [
   "terminal",
   "artifacts",
   "artifact",
+  "apps",
+  "app",
   "sandbox",
   "device",
   "database",
@@ -67,6 +70,10 @@ export type RightPanelSurface =
       title: string;
       artifactKind: ArtifactKind | null;
     }
+  /** The mini apps, this project's first. */
+  | { id: "apps"; kind: "apps" }
+  /** One mini app; the name and icon are what the opener knew. */
+  | ({ id: `app:${string}`; kind: "app"; resourceId: string } & AppFace)
   /**
    * One Script Sandbox: a JS/TS editor with its own console. `resourceId`
    * keys its script in the sandbox store (sandbox/scriptSandboxStore.ts);
@@ -86,6 +93,13 @@ export type RightPanelSurface =
   | { id: "database"; kind: "database" }
   /** The project's API collections (api/workspaceStore.ts). */
   | { id: "api"; kind: "api" };
+
+/** How a mini app's tab looks. */
+export interface AppFace {
+  readonly name: string;
+  readonly icon: AppIconName;
+  readonly color: AppColor;
+}
 
 /** What opening an artifact needs to know about it. */
 export interface ArtifactSurfaceTarget {
@@ -126,6 +140,8 @@ interface RightPanelStoreState {
   addTerminal: (ref: ScopedThreadRef, terminalId: string, title: string) => void;
   /** Show an artifact in its own tab, focusing the tab when it is already open. */
   openArtifact: (ref: ScopedThreadRef, artifact: ArtifactSurfaceTarget) => void;
+  /** Show a mini app in its own tab, focusing the tab when it is already open. */
+  openApp: (ref: ScopedThreadRef, app: { readonly id: string } & AppFace) => void;
   /** Add a Script Sandbox tab, focused, under `sandboxId` (its script's key). */
   openSandbox: (ref: ScopedThreadRef, sandboxId: string) => void;
   activateSurface: (ref: ScopedThreadRef, surfaceId: string) => void;
@@ -143,7 +159,7 @@ interface RightPanelStoreState {
 }
 
 /** The kinds `open`/`toggle` can show by kind alone, without naming a resource. */
-type SingletonOpenKind = Exclude<RightPanelKind, "file" | "artifact" | "terminal" | "sandbox">;
+type SingletonOpenKind = Exclude<RightPanelKind, "file" | "artifact" | "app" | "terminal" | "sandbox">;
 
 const EMPTY_THREAD_STATE: ThreadRightPanelState = {
   isOpen: false,
@@ -161,6 +177,8 @@ const singletonSurface = (kind: Exclude<SingletonOpenKind, "preview">): RightPan
       return { id: "plan", kind };
     case "artifacts":
       return { id: "artifacts", kind };
+    case "apps":
+      return { id: "apps", kind };
     case "device":
       return { id: "device", kind };
     case "database":
@@ -232,6 +250,15 @@ const upsertSurface = (
   activeSurfaceId: activate ? surface.id : current.activeSurfaceId,
 });
 
+/** Opens a tab, or its newer self in its place: the name and icon may have changed. */
+const replaceSurface = (current: ThreadRightPanelState, surface: RightPanelSurface): ThreadRightPanelState => ({
+  isOpen: true,
+  surfaces: current.surfaces.some((entry) => entry.id === surface.id)
+    ? current.surfaces.map((entry) => (entry.id === surface.id ? surface : entry))
+    : [...current.surfaces, surface],
+  activeSurfaceId: surface.id,
+});
+
 const updateThread = (
   byThreadKey: Record<string, ThreadRightPanelState>,
   threadKey: string,
@@ -280,7 +307,7 @@ export function migratePersistedRightPanelState(persistedState: unknown): {
                      */
                     if (!RIGHT_PANEL_KINDS.includes(surface.kind as RightPanelKind)) return [];
                     if (surface.kind === "diff" && surface.id !== "diff") return [];
-                    if (surface.kind === "artifact" && typeof surface.resourceId !== "string") {
+                    if ((surface.kind === "artifact" || surface.kind === "app") && typeof surface.resourceId !== "string") {
                       return [];
                     }
                     if (
@@ -415,14 +442,15 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
         })),
       openArtifact: (ref, artifact) =>
         set((state) => ({
-          byThreadKey: updateThread(state.byThreadKey, scopedThreadKey(ref), (current) => {
-            const surface = artifactSurface(artifact);
-            // Reopened from a newer chip: same tab, refreshed name and icon.
-            const surfaces = current.surfaces.some((entry) => entry.id === surface.id)
-              ? current.surfaces.map((entry) => (entry.id === surface.id ? surface : entry))
-              : [...current.surfaces, surface];
-            return { isOpen: true, surfaces, activeSurfaceId: surface.id };
-          }),
+          byThreadKey: updateThread(state.byThreadKey, scopedThreadKey(ref), (current) =>
+            replaceSurface(current, artifactSurface(artifact)),
+          ),
+        })),
+      openApp: (ref, { id, name, icon, color }) =>
+        set((state) => ({
+          byThreadKey: updateThread(state.byThreadKey, scopedThreadKey(ref), (current) =>
+            replaceSurface(current, { id: `app:${id}`, kind: "app", resourceId: id, name, icon, color }),
+          ),
         })),
       activateSurface: (ref, surfaceId) =>
         set((state) => ({

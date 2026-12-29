@@ -125,9 +125,10 @@ describe("MCP servers", () => {
   });
 
   test("the instructions name every oren tool, and no tool that doesn't exist", () => {
-    // With devices and a previewer, as the app runs: their tools exist only then.
-    const previewPage = () => Promise.reject(new Error("not drawn here"));
-    const { core } = harness(replyScript, undefined, { devices: new DeviceService([]), previewPage });
+    // With devices, previewers and mini apps, as the app runs: their tools exist only then.
+    const notDrawn = () => Promise.reject(new Error("not drawn here"));
+    const miniApps = { root: "/nowhere", runtime: { worker: "", execPath: "" }, preview: notDrawn };
+    const { core } = harness(replyScript, undefined, { devices: new DeviceService([]), previewPage: notDrawn, miniApps });
     // `mcp__oren__…` is the example of a harness prefix, not a tool of its own.
     const named = new Set([...OREN_INSTRUCTIONS.matchAll(/`([a-z]+_[a-z_]+|sql)`/g)].map((match) => match[1]).filter((name) => !name?.startsWith("mcp__")));
     expect([...named].sort()).toEqual(core.mcpTools.map((tool) => tool.name).sort());

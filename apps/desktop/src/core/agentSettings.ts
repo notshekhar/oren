@@ -15,6 +15,7 @@
  *
  * Settings → Skills reaches agents the same two ways (skills/index.ts).
  */
+import { LOOP } from "../agents/localAgents.js";
 import type { SessionMeta } from "../acp/connection.js";
 import { OREN_SERVER_NAME } from "../mcp/host.js";
 import type { AgentSkillSetup } from "../skills/index.js";
@@ -71,13 +72,13 @@ export function setSetting(settings: Settings, key: string, value: boolean): Age
 
 /**
  * Whether the agent compacts on its own as its context fills: the setting for
- * the two oren can switch, known defaults for opencode and Grok, and undefined
+ * the two oren can switch, known defaults for opencode, Grok and loop, and undefined
  * for an agent oren doesn't know about.
  */
 export function compactsAutomatically(kind: string, settings: Settings): boolean | undefined {
   if (kind === "claude-code") return settingValue(settings, "claude.autoCompact");
   if (kind === "codex-cli") return settingValue(settings, "codex.autoCompact");
-  return kind === "opencode" || kind === "grok-build" ? true : undefined;
+  return kind === "opencode" || kind === "grok-build" || kind === LOOP ? true : undefined;
 }
 
 /** What a session of `agentId` is opened with; `skills` is what Settings → Skills gives it. */

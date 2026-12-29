@@ -29,6 +29,7 @@ export const DEFAULT_KEYBINDINGS: ReadonlyArray<KeybindingRule> = [
   // Terminal, diff and browser have theirs below.
   { key: "mod+shift+e", command: "rightPanel.files" },
   { key: "mod+alt+a", command: "rightPanel.artifacts" },
+  { key: "mod+alt+o", command: "rightPanel.apps" },
   { key: "mod+alt+j", command: "rightPanel.sandbox" },
   { key: "mod+alt+p", command: "rightPanel.device" },
   { key: "mod+shift+d", command: "rightPanel.database", when: "!terminalFocus" },

@@ -202,6 +202,14 @@ export const ClaudeCodeIcon: Icon = ({ className, ...props }) => (
   </svg>
 );
 
+/** loop's wordmark is "loop" and a blue cursor; its last o and the cursor are what can be read this small. */
+export const LoopIcon: Icon = (props) => (
+  <svg {...props} viewBox="4 4 92 92" fill="none">
+    <rect height="52" rx="21" stroke="currentColor" strokeWidth="14" width="42" x="13" y="24" />
+    <rect fill="#4a7bf7" height="14" rx="1.5" width="26" x="68" y="69" />
+  </svg>
+);
+
 export const CursorIcon: Icon = ({ className, ...props }) => (
   <svg
     {...props}

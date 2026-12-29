@@ -12,6 +12,7 @@ import { InterruptedTurns } from "./interruptedTurns.js";
 import { Machines } from "./machines.js";
 import { McpServers } from "./mcpServers.js";
 import { Messages } from "./messages.js";
+import { MiniApps } from "./miniApps.js";
 import { ScheduledTasks } from "./scheduledTasks.js";
 import { Sessions } from "./sessions.js";
 import { Settings } from "./settings.js";
@@ -29,6 +30,7 @@ export type { InterruptReason, InterruptedTurn, UsageLimitStop } from "./interru
 export type { MachineRow, PairedDeviceRow } from "./machines.js";
 export type { McpServerConfig, McpServerInput, McpServerRow, NameValue } from "./mcpServers.js";
 export type { StoredMessage } from "./messages.js";
+export type { MiniAppRow, MiniApps } from "./miniApps.js";
 export type { DeliveryOutcome, DeliveryRow, RunStatus, RunTrigger, ScheduledTaskRow, SendMode, TaskFields, TaskRunRow, ThreadMode } from "./scheduledTasks.js";
 export type { RunChange, StageState, WorkflowRow, WorkflowRunRow, WorkflowRunStatus } from "./workflows.js";
 export type { NewSession, ProjectRow, SessionQuery, SessionRow, ThreadKind } from "./sessions.js";
@@ -46,6 +48,7 @@ export interface Store {
   readonly databases: DatabaseConnections;
   readonly apis: ApiCollections;
   readonly artifacts: Artifacts;
+  readonly miniApps: MiniApps;
   readonly checkpoints: Checkpoints;
   readonly goals: Goals;
   readonly interruptedTurns: InterruptedTurns;
@@ -67,6 +70,7 @@ export function openStore(path: string, now: () => number = Date.now): Store {
     databases: new DatabaseConnections(db, now),
     apis: new ApiCollections(db, now),
     artifacts: new Artifacts(db, now),
+    miniApps: new MiniApps(db, now),
     checkpoints: new Checkpoints(db),
     goals: new Goals(db, now),
     interruptedTurns: new InterruptedTurns(db, now),

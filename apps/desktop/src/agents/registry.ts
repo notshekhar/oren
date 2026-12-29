@@ -1,7 +1,7 @@
 /**
  * The agents oren runs, and where each one's ACP adapter lives.
  *
- * Two kinds:
+ * Three kinds:
  *
  * - **Built in**: Claude Code and Codex. Their adapters are dependencies of
  *   the app, not `npx` downloads: an npx cache that half-installs (a folder
@@ -13,6 +13,9 @@
  * - **Added from the ACP registry** (Gemini, Copilot, OpenCode, goose, …),
  *   installed under `~/.oren/agents/<id>/<version>` (see install.ts).
  *
+ * - **The person's own** (loop), run from wherever they installed it
+ *   (localAgents.ts).
+ *
  * Built-in ids match loop's provider ids for the same agents, so the
  * renderer's provider catalog already knows their names and icons. Registry
  * agents use the registry's id.
@@ -22,6 +25,7 @@ import { dirname, join } from "node:path";
 
 import type { Settings } from "../store/settings.js";
 import { listAccounts, type AgentAccount } from "./accounts.js";
+import { localAgents } from "./localAgents.js";
 
 /** An agent installed from the ACP registry: how to start it. */
 export interface InstalledAgent {
@@ -54,7 +58,9 @@ export interface AgentSpec {
   readonly builtin: boolean;
   /** Built-ins: the npm package whose `bin` speaks ACP on stdio. */
   readonly adapter?: string;
-  /** Set when a registry install runs this agent (always, for non-built-ins). */
+  /** Set for an agent the person installed themselves: its program on their PATH (localAgents.ts). */
+  readonly program?: { readonly command: string; readonly args: readonly string[] };
+  /** Set when a registry install runs this agent. */
   readonly installed?: InstalledAgent;
   /** An account of another agent (accounts.ts): that agent's id, and the account. */
   readonly baseId?: string;
@@ -120,7 +126,7 @@ export function agentName(agentId: string | undefined): string | undefined {
   return agentId ? names.get(agentId) : undefined;
 }
 
-/** Every agent oren knows: the built-ins, those added from the registry, then their accounts. */
+/** Every agent oren knows: the built-ins, the person's own, those added from the registry, then their accounts. */
 export function listAgents(settings: Settings): AgentSpec[] {
   const installed = installedAgents(settings);
   const builtins = BUILTIN_AGENTS.map((spec) => {
@@ -138,7 +144,7 @@ export function listAgents(settings: Settings): AgentSpec[] {
       builtin: false,
       installed: record,
     }));
-  const agents = [...builtins, ...added];
+  const agents = [...builtins, ...localAgents().filter((spec) => !installed[spec.id]), ...added];
   const accounts = listAccounts(settings).flatMap((account): AgentSpec[] => {
     const base = agents.find((spec) => spec.id === account.agentId);
     return base ? [{ ...base, id: account.id, name: `${base.name} · ${account.name}`, baseId: base.id, account }] : [];

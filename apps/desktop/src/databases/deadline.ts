@@ -1,12 +1,12 @@
 /**
  * Waits for `work`, but no longer than `timeoutMs`. On time-out `abort` cuts
- * the connection, which is what stops the work itself.
+ * the connection, which is what stops the work itself. `who` is named in the error.
  */
-export async function withDeadline<T>(work: Promise<T>, timeoutMs: number, abort: () => void): Promise<T> {
+export async function withDeadline<T>(work: Promise<T>, timeoutMs: number, abort: () => void, who = "The database"): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<never>((_resolve, reject) => {
     timer = setTimeout(() => {
-      reject(new Error(`The database did not answer within ${Math.ceil(timeoutMs / 1000)} s.`));
+      reject(new Error(`${who} did not answer within ${Math.ceil(timeoutMs / 1000)} s.`));
       abort();
     }, timeoutMs);
   });

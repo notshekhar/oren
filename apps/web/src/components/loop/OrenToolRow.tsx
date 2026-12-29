@@ -1,5 +1,5 @@
 /**
- * oren's own MCP tools drawn as what they made or touched — a page, an artifact, a
+ * oren's own MCP tools drawn as what they made or touched — a page, an app, an artifact, a
  * thread, a setting, a database, an API request — instead of a tool line with JSON under it. Null for
  * every other tool, which keeps the ordinary row.
  */
@@ -7,6 +7,8 @@ import type { EnvironmentId } from "@loop/contracts";
 import { memo } from "react";
 
 import { API_COLLECTIONS_TOOL, ApiCollectionsToolRow } from "./ApiCollectionsToolRow";
+import { APP_SAVE_TOOL } from "../apps/appToolCall";
+import { AppToolRow } from "../apps/AppToolRow";
 import { ArtifactCard, ArtifactPendingCard } from "./ArtifactCard";
 import { ArtifactChipsRow } from "./ArtifactChips";
 import { PendingOrFailed } from "./orenToolParts";
@@ -28,7 +30,8 @@ export function isOrenSurfaceTool(toolName: string): boolean {
     isSettingsTool(toolName) ||
     isDatabaseTool(toolName) ||
     toolName === API_COLLECTIONS_TOOL ||
-    toolName === HTML_RENDER_TOOL
+    toolName === HTML_RENDER_TOOL ||
+    toolName === APP_SAVE_TOOL
   );
 }
 
@@ -56,5 +59,6 @@ export const OrenToolRow = memo(function OrenToolRow({
   if (isDatabaseTool(tool.name)) return <DatabaseToolRow tool={tool} />;
   if (tool.name === API_COLLECTIONS_TOOL) return <ApiCollectionsToolRow tool={tool} />;
   if (tool.name === HTML_RENDER_TOOL) return <PageToolRow environmentId={environmentId} tool={tool} />;
+  if (tool.name === APP_SAVE_TOOL) return <AppToolRow tool={tool} />;
   return <ArtifactWriteRow tool={tool} />;
 });

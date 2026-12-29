@@ -21,6 +21,7 @@ import { accountHomeVariable, removeAccountHome } from "../../agents/accountHome
 import { addAccount, checkedEnv, listAccounts, removeAccountRecord, updateAccount } from "../../agents/accounts.js";
 import { installAgent, pruneVersions } from "../../agents/install.js";
 import { terminalAuthLaunch, type Launch } from "../../agents/launch.js";
+import { detectLocalAgents } from "../../agents/localAgents.js";
 import type { NativePrograms } from "../../agents/nativePrograms.js";
 import {
   agentIdForRegistry,
@@ -66,7 +67,7 @@ export interface AgentRow {
   readonly registryId?: string;
   readonly enabled: boolean;
   /** Where the running build came from. */
-  readonly source: "bundled" | "binary" | "npx" | "uvx";
+  readonly source: "bundled" | "path" | "binary" | "npx" | "uvx";
   readonly version?: string;
   readonly latestVersion?: string;
   readonly updateAvailable: boolean;
@@ -249,7 +250,7 @@ export function agentHandlers(deps: CoreDeps, host: AgentHost): HandlerTable {
       builtin: spec.builtin,
       ...(spec.registryId ? { registryId: spec.registryId } : {}),
       enabled,
-      source: spec.installed?.distribution ?? "bundled",
+      source: spec.program ? "path" : (spec.installed?.distribution ?? "bundled"),
       ...(version ? { version } : {}),
       ...(entry ? { latestVersion: entry.version } : {}),
       updateAvailable,
@@ -382,6 +383,7 @@ export function agentHandlers(deps: CoreDeps, host: AgentHost): HandlerTable {
 
   return {
     "agents.list": async (params) => {
+      if (params["check"] === true) for (const id of detectLocalAgents(host.env()["PATH"])) host.changed(id);
       const all = listAgents(settings);
       const disabled = disabledAgents(settings);
       if (params["check"] === true) {
@@ -428,6 +430,7 @@ export function agentHandlers(deps: CoreDeps, host: AgentHost): HandlerTable {
       const spec = agentSpec(settings, agentId);
       if (spec.account) throw new Error(`${spec.name} is an account; remove the account instead`);
       if (deps.turns.runningOn(agentId)) throw new Error(`${spec.name} is working on a turn; stop it first`);
+      if (spec.program) throw new Error(`oren didn't install ${spec.name} — switch it off here, or uninstall it yourself`);
       if (!spec.installed) throw new Error(`${spec.name} is built in and can't be removed — switch it off instead`);
       await deps.pool.retire(agentId);
       recordInstall(settings, agentId, undefined);

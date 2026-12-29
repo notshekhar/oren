@@ -16,7 +16,7 @@ import { basename, dirname, join } from "node:path";
 import { promisify } from "node:util";
 
 import { distributionFor, type RegistryAgent } from "./acpRegistry.js";
-import { findOnPath } from "./launch.js";
+import { findOnPath } from "./findOnPath.js";
 import type { InstalledAgent } from "./registry.js";
 
 const run = promisify(execFile);

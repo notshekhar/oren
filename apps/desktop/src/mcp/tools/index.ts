@@ -4,6 +4,7 @@ import type { SettingsCatalog } from "../../core/settingsCatalog.js";
 import type { Subthreads } from "../../core/subthreads.js";
 import type { Databases } from "../../databases/index.js";
 import type { DeviceService } from "../../devices/service.js";
+import type { MiniApps } from "../../miniApps/index.js";
 import type { Store } from "../../store/index.js";
 import type { OrenTool } from "../protocol.js";
 import { apiTools } from "./apis.js";
@@ -11,6 +12,7 @@ import { artifactTools, type ArtifactChanged } from "./artifacts.js";
 import { databaseTools } from "./databases.js";
 import { goalTools, type GoalReport } from "./goal.js";
 import { deviceTools, type DeviceUsed } from "./devices.js";
+import { miniAppTools } from "./miniApps.js";
 import { pageTools, type PageToolDeps } from "./pages.js";
 import { settingsTools } from "./settings.js";
 import { threadTools } from "./threads.js";
@@ -26,6 +28,8 @@ const OFFER_UI_GUIDE: boolean = false;
 export interface OrenToolDeps {
   /** Pages shown in the thread; absent when oren runs without a window to check them in (tests). */
   readonly pages?: PageToolDeps;
+  /** Absent when oren runs without a way to run them (tests). */
+  readonly miniApps?: MiniApps;
   readonly store: Store;
   readonly subthreads: Subthreads;
   /** Whether a thread's turn is running, for lists that show it. */
@@ -49,6 +53,7 @@ export function orenTools(deps: OrenToolDeps): OrenTool[] {
     ...(OFFER_UI_GUIDE ? uiTools() : []),
     ...(deps.pages ? pageTools(deps.pages) : []),
     ...artifactTools(deps.store, deps.artifactChanged),
+    ...(deps.miniApps ? miniAppTools(deps.miniApps) : []),
     ...threadTools({ subthreads: deps.subthreads, store: deps.store, running: deps.running, archive: deps.archive }),
     ...databaseTools(deps.databases),
     ...apiTools(deps.apis, deps.projectOf),

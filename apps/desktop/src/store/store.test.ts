@@ -229,7 +229,7 @@ describe("migrations", () => {
     // Back to schema 14, as a dev build of oren left it.
     const raw = new DatabaseSync(path);
     raw.exec(UNDO_16 + OLD_TRIGGER);
-    raw.exec("DROP TABLE api_project_collections; DROP INDEX api_history_by_root; ALTER TABLE api_collections ADD COLUMN opened_at INTEGER NOT NULL DEFAULT 0; PRAGMA user_version = 14;");
+    raw.exec("DROP TABLE api_project_collections; DROP INDEX api_history_by_root; ALTER TABLE api_collections ADD COLUMN opened_at INTEGER NOT NULL DEFAULT 0; DROP TABLE apps; PRAGMA user_version = 14;");
     raw.close();
 
     const again = openStore(path);
@@ -248,13 +248,34 @@ describe("migrations", () => {
     const raw = new DatabaseSync(path);
     raw.exec(UNDO_7_TO_16);
     raw.exec("DROP TABLE agent_sessions; DROP TABLE usage_daily; DROP INDEX usage_by_session;");
-    raw.exec("DROP INDEX artifacts_by_cwd; ALTER TABLE artifacts DROP COLUMN cwd; PRAGMA user_version = 3;");
+    raw.exec("DROP INDEX artifacts_by_cwd; ALTER TABLE artifacts DROP COLUMN cwd; DROP TABLE apps; PRAGMA user_version = 3;");
     raw.exec("INSERT INTO artifacts (id, session_id, title, kind, content, created_at, updated_at) VALUES ('x', 'a', 'Old', 'html', '<p/>', 1, 1)");
     raw.close();
 
     const again = openStore(path);
     opened.push(again);
     expect(again.artifacts.inFolder("/work/app").map((artifact) => artifact.id)).toEqual(["x"]);
+  });
+
+  test("an app belongs to its thread's project, also one made before apps had one, and stays there without the thread", () => {
+    const { store, path } = freshStore();
+    store.sessions.create({ ...session("a"), cwd: "/work/app" });
+    store.sessions.create({ ...session("b"), cwd: "/work/other" });
+    const face = { name: "Sips", about: "", icon: "cup", color: "blue" } as const;
+    store.miniApps.save("old", "a", face);
+    store.db.close();
+    opened.splice(opened.indexOf(store), 1);
+    const raw = new DatabaseSync(path);
+    raw.exec("ALTER TABLE apps DROP COLUMN project; PRAGMA user_version = 17;");
+    raw.close();
+
+    const again = openStore(path);
+    opened.push(again);
+    again.miniApps.save("new", "a", face);
+    // Changed from another project, it is still this one's.
+    again.miniApps.save("new", "b", face);
+    again.db.exec("DELETE FROM sessions WHERE id = 'a'");
+    expect(again.miniApps.list().map(({ id, project }) => [id, project]).toSorted()).toEqual([["new", "/work/app"], ["old", "/work/app"]]);
   });
 
   test("turns recorded before the rollup existed are counted when it is built", () => {
@@ -269,7 +290,7 @@ describe("migrations", () => {
     // Back to schema 4: the turns are there, the rollup and its trigger are not.
     const raw = new DatabaseSync(path);
     raw.exec(UNDO_7_TO_16);
-    raw.exec("DROP TABLE agent_sessions; DROP TABLE usage_daily; DROP INDEX usage_by_session; PRAGMA user_version = 4;");
+    raw.exec("DROP TABLE agent_sessions; DROP TABLE usage_daily; DROP INDEX usage_by_session; DROP TABLE apps; PRAGMA user_version = 4;");
     raw.close();
 
     const again = openStore(path, () => new Date(2026, 11, 18, 13).getTime());
@@ -291,7 +312,7 @@ describe("migrations", () => {
     store.db.close();
     opened.splice(opened.indexOf(store), 1);
     const raw = new DatabaseSync(path);
-    raw.exec(`${UNDO_16} ${OLD_TRIGGER} PRAGMA user_version = 15;`);
+    raw.exec(`${UNDO_16} ${OLD_TRIGGER} DROP TABLE apps; PRAGMA user_version = 15;`);
     raw.close();
 
     const again = openStore(path, () => new Date(2026, 11, 18, 13).getTime());
@@ -317,7 +338,7 @@ describe("migrations", () => {
     // Back to schema 5: one agent session per thread, in the sessions row.
     const raw = new DatabaseSync(path);
     raw.exec(UNDO_7_TO_16);
-    raw.exec(`DROP TABLE agent_sessions; ${OLD_TRIGGER} PRAGMA user_version = 5;`);
+    raw.exec(`DROP TABLE agent_sessions; ${OLD_TRIGGER} DROP TABLE apps; PRAGMA user_version = 5;`);
     raw.close();
 
     const again = openStore(path);
@@ -341,7 +362,7 @@ describe("migrations", () => {
     opened.splice(opened.indexOf(store), 1);
     const raw = new DatabaseSync(path);
     raw.exec(UNDO_14_TO_16 + OLD_TRIGGER);
-    raw.exec("DROP TABLE database_connections; DROP TABLE machines; DROP TABLE paired_devices; ALTER TABLE agent_sessions DROP COLUMN cost_total; PRAGMA user_version = 9;");
+    raw.exec("DROP TABLE database_connections; DROP TABLE machines; DROP TABLE paired_devices; ALTER TABLE agent_sessions DROP COLUMN cost_total; DROP TABLE apps; PRAGMA user_version = 9;");
     raw.close();
 
     const again = openStore(path);

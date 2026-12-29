@@ -3,6 +3,8 @@ import { getConfiguredPreviewUrls } from "../preview/previewEmptyStateLogic";
 import PlanSidebar from "../PlanSidebar";
 import { TerminalPanel } from "../../terminal/TerminalPanel";
 import { ArtifactsListPanel, ArtifactPanel } from "../loop/ArtifactPanel";
+import { AppPanel } from "../apps/AppPanel";
+import { AppsPanel } from "../apps/AppsPanel";
 import { ScriptSandboxPanel } from "../sandbox/ScriptSandboxPanel";
 import { DevicePanel } from "../device/DevicePanel";
 import { Centered } from "../workbench/Centered";
@@ -141,6 +143,10 @@ export function RightPanelContent({
         surface={activeRightPanelSurface}
         threadRef={activeThreadRef}
       />
+    ) : activeRightPanelSurface?.kind === "apps" ? (
+      <AppsPanel project={activeProject?.workspaceRoot ?? null} threadRef={activeThreadRef} />
+    ) : activeRightPanelSurface?.kind === "app" ? (
+      <AppPanel key={activeRightPanelSurface.id} surface={activeRightPanelSurface} threadRef={activeThreadRef} />
     ) : activeRightPanelSurface?.kind === "sandbox" ? (
       <ScriptSandboxPanel
         key={activeRightPanelSurface.id}

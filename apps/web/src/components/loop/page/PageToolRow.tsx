@@ -4,11 +4,9 @@
  */
 import type { EnvironmentId } from "@loop/contracts";
 import { Maximize2Icon } from "lucide-react";
-import { use, useCallback, useState } from "react";
+import { use, useState } from "react";
 
 import { machineIdOf } from "../../../loop/machines";
-import { readLocalApi } from "../../../localApi";
-import { useMarkdownLinkActions } from "../../chatMarkdown/useMarkdownLinkActions";
 import { Button } from "../../ui/button";
 import { ArtifactThreadContext } from "../ArtifactCard";
 import type { LoopToolEntry } from "../loopEntry";
@@ -17,26 +15,13 @@ import { pagePathOf, pageTitleOf, pageUrl } from "./pageCall";
 import { PageDialog } from "./PageDialog";
 import { PageFrame } from "./PageFrame";
 import { useSubmitPage } from "./pageSubmit";
+import { useOpenLink } from "./useOpenLink";
 
 const VERBS = { running: "Drawing", failed: "Couldn't show the page" };
 
-/** A page's links open where the chat's own do: in the browser panel, else the system's browser. */
-function useOpenLink(): (url: string) => void {
-  const thread = use(ArtifactThreadContext);
-  const { openExternalLinkInPreview } = useMarkdownLinkActions(thread ?? undefined);
-  return useCallback(
-    (url) => {
-      void openExternalLinkInPreview(url).then((result) => {
-        if (result._tag === "Failure") void readLocalApi()?.shell.openExternal(url);
-      });
-    },
-    [openExternalLinkInPreview],
-  );
-}
-
 export function PageToolRow({ tool, environmentId }: { readonly tool: LoopToolEntry; readonly environmentId: EnvironmentId | undefined }) {
   const [open, setOpen] = useState(false);
-  const onLink = useOpenLink();
+  const onLink = useOpenLink(use(ArtifactThreadContext));
   const title = pageTitleOf(tool);
   const onSubmit = useSubmitPage(title);
   const path = pagePathOf(tool);

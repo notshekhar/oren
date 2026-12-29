@@ -22,6 +22,7 @@ import type {
 } from "@agentclientprotocol/sdk";
 import type { TeamEntryMeta, TranscriptEvent } from "@oren/transcript";
 
+import { LOOP } from "../agents/localAgents.js";
 import { kindOf } from "../agents/registry.js";
 import type { ImageFinder } from "../acp/generatedImages.js";
 import { contextUsageEvents, TurnTranslator, type TranslatorOptions } from "../acp/translate.js";
@@ -458,6 +459,7 @@ export class SessionChannel implements SessionListener {
     const { messageImages } = this.#deps;
     return {
       agentId: options.agentId,
+      fromLoop: kindOf(this.#deps.store.settings, options.agentId) === LOOP,
       ...(options.compaction ? { compactionReason: options.compaction } : {}),
       // Read when a call ends: a turn begins before its agent session is open.
       findImage: (imageName, since) => this.imageFinder?.(imageName, since),

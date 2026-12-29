@@ -295,6 +295,20 @@
           "hint": "Needs the `agy` CLI on this machine, signed in (run `agy` once). Set LOOP_ANTIGRAVITY_BIN to use a specific binary."
         }
       ]
+    },
+    {
+      "id": "loop",
+      "label": "loop",
+      "tagline": "Your installed loop, with its own models and sign-ins.",
+      "icon": "loop",
+      "keysUrl": "https://github.com/notshekhar/loop",
+      "login": [
+        {
+          "method": "detect",
+          "label": "Detect loop",
+          "hint": "Needs the `loop` CLI on this machine (1.5.0 or newer), signed in with `loop login`."
+        }
+      ]
     }
   ]
 }

@@ -2,7 +2,7 @@ import { ProviderDriverKind } from "@loop/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { rememberCustomProviderShapes } from "../../loop/providers";
+import { rememberAgentPresentations, rememberCustomProviderShapes } from "../../loop/providers";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 
 const kind = (id: string) => ProviderDriverKind.make(id);
@@ -69,4 +69,11 @@ describe("the mark for a custom gateway", () => {
     expect(markup).not.toContain("<svg");
     expect(markup).toContain("MY");
   });
+});
+
+it("draws loop's own mark once oren has reported loop as an agent, which it does without an icon", () => {
+  rememberAgentPresentations([{ id: "loop", name: "loop" }]);
+  const markup = renderToStaticMarkup(<ProviderInstanceIcon driverKind={kind("loop")} displayName="loop" />);
+  expect(markup).toContain("<svg");
+  expect(markup).not.toContain("LO");
 });

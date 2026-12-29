@@ -10,8 +10,10 @@ import { protocol } from "electron";
 import { readFile } from "node:fs/promises";
 import { extname, join, normalize } from "node:path";
 
+import { APP_SCHEME } from "@oren/genui/app";
 import { PAGE_SCHEME } from "@oren/genui/page";
 
+import { APP_SCHEME_PRIVILEGES } from "./appProtocol.js";
 import { IMAGE_SCHEME, IMAGE_SCHEME_PRIVILEGES } from "./imageProtocol.js";
 import { PAGE_SCHEME_PRIVILEGES } from "./pageProtocol.js";
 
@@ -36,6 +38,7 @@ export function registerRendererScheme(): void {
     },
     IMAGE_SCHEME_PRIVILEGES,
     PAGE_SCHEME_PRIVILEGES,
+    APP_SCHEME_PRIVILEGES,
   ]);
 }
 
@@ -54,8 +57,8 @@ export function registerRendererScheme(): void {
  * Settings → Agents. That one host only. And from disk, through oren's own
  * image scheme (imageProtocol.ts), which serves image files only.
  *
- * Frames hold the pages agents show (pageProtocol.ts) and nothing from the
- * network, so a page can't leave for another address with what it holds.
+ * Frames hold the pages agents show (pageProtocol.ts), mini apps
+ * (appProtocol.ts) and nothing from the network, so a page can't leave for another address with what it holds.
  */
 const CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
@@ -65,7 +68,7 @@ const CONTENT_SECURITY_POLICY = [
   "font-src 'self' data:",
   "connect-src 'self' data: blob: http: https: ws: wss:",
   "worker-src 'self' blob:",
-  `frame-src 'self' ${PAGE_SCHEME}:`,
+  `frame-src 'self' ${PAGE_SCHEME}: ${APP_SCHEME}:`,
 ].join("; ");
 
 const CONTENT_TYPES: Readonly<Record<string, string>> = {

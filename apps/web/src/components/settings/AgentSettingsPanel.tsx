@@ -117,6 +117,7 @@ function versionLabel(agent: AgentRow): ReactNode {
 
 const SOURCE_LABEL: Record<AgentRow["source"], string> = {
   bundled: "built in",
+  path: "installed on this computer",
   binary: "from the ACP registry",
   npx: "from the ACP registry · npm",
   uvx: "from the ACP registry · uv",
@@ -262,7 +263,7 @@ function AgentCard({ agent, base, checking }: { agent: AgentRow; base?: AgentRow
               ) : (
                 <MenuItem onClick={() => setDialog("add")}>Add account…</MenuItem>
               )}
-              {!isAccount && (!agent.builtin || agent.source !== "bundled") ? (
+              {!isAccount && agent.source !== "path" && (!agent.builtin || agent.source !== "bundled") ? (
                 <MenuItem
                   onClick={() =>
                     void run(

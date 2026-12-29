@@ -1,0 +1,54 @@
+// Runs in the box before an app's own code: gives it `db` and `console`, and
+// hands oren `open` and `call`. What it takes from oren is off the global
+// object before the app can look there.
+(() => {
+  const { __sql: sql, __log: log, __uuid: uuid } = globalThis;
+  delete globalThis.__sql; delete globalThis.__log; delete globalThis.__uuid;
+
+  const show = (value) => {
+    if (typeof value === "string") return value;
+    if (value instanceof Error) return `${value}\n${value.stack ?? ""}`.trim();
+    try { return JSON.stringify(value) ?? String(value); } catch { return String(value); }
+  };
+  const logger = (level) => (...values) => log(level, values.map(show).join(" "));
+  globalThis.console = Object.freeze({ log: logger("info"), info: logger("info"), debug: logger("info"), warn: logger("info"), error: logger("error") });
+  globalThis.crypto = Object.freeze({ randomUUID: () => uuid() });
+
+  const query = (kind) => (text, params = []) => {
+    if (!Array.isArray(params)) throw new Error(`db.${kind}'s values go in an array: db.${kind}(sql, [value])`);
+    const { error, value } = JSON.parse(sql(JSON.stringify({ kind, text: String(text), params })));
+    if (error !== undefined) throw new Error(error);
+    return value;
+  };
+  const tools = Object.freeze({ db: Object.freeze({ all: query("all"), get: query("get"), run: query("run") }) });
+
+  let actions = {};
+  const fits = (type, value) =>
+    type === "integer" ? Number.isInteger(value) : type === "array" ? Array.isArray(value) : type === "object" ? typeof value === "object" && value !== null && !Array.isArray(value) : typeof value === type;
+  const checked = (name, fields, input) => {
+    for (const key of Object.keys(input)) if (!(key in fields)) throw new Error(`${name} takes no "${key}"`);
+    for (const [key, { type, enum: allowed, optional }] of Object.entries(fields)) {
+      const value = input[key];
+      if (value === undefined || value === null) {
+        if (!optional) throw new Error(`${name} needs "${key}"`);
+      } else if (type && !fits(type, value)) throw new Error(`${name}'s "${key}" must be: ${type}`);
+      else if (allowed && !allowed.includes(value)) throw new Error(`${name}'s "${key}" must be one of ${allowed.join(", ")}`);
+    }
+    return input;
+  };
+
+  const open = (module) => {
+    const app = module.default;
+    if (!app || typeof app !== "object") throw new Error("server.ts must `export default { schema, actions }`.");
+    actions = app.actions ?? {};
+    for (const [name, action] of Object.entries(actions)) if (typeof action?.run !== "function") throw new Error(`The action ${name} has no run function.`);
+    const list = Object.entries(actions).map(([name, { description = "", input = {} }]) => ({ name, description, input }));
+    return JSON.stringify({ schema: [app.schema ?? []].flat(), actions: list });
+  };
+  const call = async (name, json) => {
+    if (!Object.hasOwn(actions, name)) throw new Error(`There is no action ${name}. There are: ${Object.keys(actions).join(", ") || "none"}`);
+    const { run, input = {} } = actions[name];
+    return JSON.stringify((await run(checked(name, input, JSON.parse(json) ?? {}), tools)) ?? null);
+  };
+  return { open, call };
+})()

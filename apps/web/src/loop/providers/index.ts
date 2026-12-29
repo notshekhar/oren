@@ -16,7 +16,7 @@
  * point of the split — adding a provider to loop must not require a UI change
  * to make it usable.
  */
-import { ClaudeCodeIcon, CursorIcon, type Icon } from "../../components/Icons";
+import { ClaudeCodeIcon, CursorIcon, LoopIcon, type Icon } from "../../components/Icons";
 import {
   AnthropicIcon,
   BedrockIcon,
@@ -88,6 +88,7 @@ const ICONS: Record<string, Icon> = {
   // product's, not the model vendor's.
   "claude-code": ClaudeCodeIcon,
   "cursor-agent": CursorIcon,
+  loop: LoopIcon,
   // Codex and Antigravity have no mark of their own here; the vendor's stands in.
   "codex-cli": OpenAiIcon,
   antigravity: GoogleAiIcon,

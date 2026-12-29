@@ -55,6 +55,9 @@ export function rendererEvent({ method, params }: { method: string; params: unkn
     // An agent made or changed an artifact: an open panel follows it.
     case "artifact.changed":
       return news("artifact", (params as { artifact: unknown }).artifact, thread);
+    // A mini app was made or changed, or started, stopped or failed.
+    case "app.changed":
+      return news("app", params);
     // A scheduled task or workflow changed: Settings and the Workflows page re-read.
     case "automation.changed":
       return news("automation", params);

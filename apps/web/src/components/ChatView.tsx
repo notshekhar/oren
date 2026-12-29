@@ -19,6 +19,7 @@ import { useBranchMismatch } from "./chatView/useBranchMismatch";
 import { useChatPreferences } from "./chatView/useChatPreferences";
 import { rightPanelCommands } from "./chatView/rightPanelCommands";
 import { useChatShortcuts } from "./chatView/useChatShortcuts";
+import { GenUiSubmitContext } from "./chat/genui/genuiContext";
 import { useCloseRightPanelSurfaces } from "./chatView/useCloseRightPanelSurfaces";
 import { useComposerBanners } from "./chatView/useComposerBanners";
 import { useComposerContent } from "./chatView/useComposerContent";
@@ -347,17 +348,19 @@ function ChatViewContent(props: ChatViewProps) {
         {/* end horizontal flex container */}
       </div>
 
-      <RightPanelHost
-        route={route}
-        prefs={prefs}
-        thread={thread}
-        panel={panel}
-        plan={plan}
-        workspace={workspace}
-        surfaces={surfaces}
-        closers={closers}
-        files={files}
-      />
+      <GenUiSubmitContext value={textTurn.onSubmitUi}>
+        <RightPanelHost
+          route={route}
+          prefs={prefs}
+          thread={thread}
+          panel={panel}
+          plan={plan}
+          workspace={workspace}
+          surfaces={surfaces}
+          closers={closers}
+          files={files}
+        />
+      </GenUiSubmitContext>
 
       {expandedImage && (
         <ExpandedImageDialog

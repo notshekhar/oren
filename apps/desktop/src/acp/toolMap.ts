@@ -6,8 +6,9 @@
  *
  * `mapClaudeTool` and `unwrapShell` are loop's (packages/core/src/providers/
  * native-agents/tool-map.ts) — loop is the source of truth for the names.
- * Agents other than Claude are mapped from ACP's own description of the call
- * (its kind, locations and diff content), which every adapter fills in.
+ * loop's own calls pass through as they are. Any other agent's are mapped from
+ * ACP's description of the call (its kind, locations and diff content), which
+ * every adapter fills in.
  */
 import type { ToolCallContent, ToolCallLocation, ToolKind } from "@agentclientprotocol/sdk";
 
@@ -25,6 +26,8 @@ export interface ToolCallFacts {
   readonly rawInput: unknown;
   readonly content: readonly ToolCallContent[];
   readonly locations: readonly ToolCallLocation[];
+  /** The agent is loop: its names and inputs are already the renderer's. */
+  readonly fromLoop?: boolean;
 }
 
 type Rec = Record<string, unknown>;
@@ -58,6 +61,7 @@ export function mapTool(facts: ToolCallFacts): MappedTool {
   if (facts.name && (CLAUDE_TOOLS.has(facts.name) || facts.name.startsWith("mcp__"))) {
     return mapClaudeTool(facts.name, facts.rawInput);
   }
+  if (facts.fromLoop && facts.name) return { name: facts.name, input: facts.rawInput ?? {} };
   return mcpCallOf(facts.rawInput) ?? mapAcpTool(facts);
 }
 

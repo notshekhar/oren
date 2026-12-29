@@ -7,6 +7,7 @@
  */
 import { DatabaseSync, constants } from "node:sqlite";
 
+import { assertAllRead, isOtherFile } from "./confined.js";
 import { RowBuffer, type StatementOutcome, type TransactionState } from "./session.js";
 
 /** How long a statement waits for another program to finish writing. */
@@ -38,9 +39,7 @@ function open({ path, readOnly, confined }: SqliteOpen): void {
   db = new DatabaseSync(path, { readOnly, timeout: BUSY_TIMEOUT_MS });
   // SQLite looks inside the file only when asked; this fails on one that isn't a database.
   db.prepare("PRAGMA schema_version").get();
-  if (!confined) return;
-  // `VACUUM INTO` attaches the file it writes; a plain `VACUUM` attaches one without a name.
-  db.setAuthorizer((action, file) => (action === constants.SQLITE_ATTACH && file !== "" ? constants.SQLITE_DENY : constants.SQLITE_OK));
+  if (confined) db.setAuthorizer((action, file) => (isOtherFile(action, file) ? constants.SQLITE_DENY : constants.SQLITE_OK));
 }
 
 /** The cell as SQLite's own shell writes it, but bytes as `0x…`, like MySQL's here. */
@@ -67,12 +66,6 @@ function run(statement: string, params: readonly (string | null)[], maxRows: num
   const buffer = new RowBuffer(maxRows);
   for (const row of prepared.iterate(...params) as Iterable<unknown>) if (!buffer.add((row as unknown[]).map(cellText))) break;
   return [{ kind: "rows", columns, rows: buffer.rows, more: buffer.more }];
-}
-
-/** SQLite reads one statement and says nothing about the rest, which would look like it ran. */
-function assertAllRead(sent: string, read: string): void {
-  const rest = sent.slice(sent.indexOf(read) + read.length).replace(/\/\*[\s\S]*?(?:\*\/|$)|--[^\n]*|[;\s]/g, "");
-  if (rest !== "") throw new Error("Send one statement at a time.");
 }
 
 function answer(request: SqliteRequest): unknown {

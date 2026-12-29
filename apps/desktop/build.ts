@@ -86,6 +86,9 @@ await bundle("databases/sqliteWorker.ts", "sqlite", "worker.cjs");
 // Runs API collections' scripts, sandboxed, on a thread of its own.
 await bundle("apis/scriptWorker.ts", "apis", "scriptWorker.cjs");
 
+// Runs one mini app, sandboxed, in a process of its own.
+await bundle("miniApps/appWorker.ts", "miniApps", "appWorker.cjs");
+
 if (!(await exists(webDist))) {
   throw new Error(`apps/web is not built (${webDist} is missing). Run \`bun run --filter @oren/web build\` first.`);
 }

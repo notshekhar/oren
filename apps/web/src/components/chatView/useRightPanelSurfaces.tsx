@@ -93,6 +93,10 @@ export function useRightPanelSurfaces({
     if (!activeThreadRef) return;
     useRightPanelStore.getState().open(activeThreadRef, "artifacts");
   }, [activeThreadRef]);
+  const addAppsSurface = useCallback(() => {
+    if (!activeThreadRef) return;
+    useRightPanelStore.getState().open(activeThreadRef, "apps");
+  }, [activeThreadRef]);
   const addDeviceSurface = useCallback(() => {
     if (!activeThreadRef) return;
     useRightPanelStore.getState().open(activeThreadRef, "device");
@@ -213,6 +217,7 @@ export function useRightPanelSurfaces({
     terminal: terminalAvailable ? addTerminalSurface : null,
     diff: activeProject && isGitRepo ? addDiffSurface : null,
     artifacts: addArtifactsSurface,
+    apps: addAppsSurface,
     sandbox: isScriptSandboxAvailable() ? addSandboxSurface : null,
     device: isPreviewSupportedInRuntime() ? addDeviceSurface : null,
     database: addDatabaseSurface,

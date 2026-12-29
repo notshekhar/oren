@@ -39,6 +39,8 @@ installed — sign in from **Settings → Agents**.
 - **Any ACP agent.** Claude Code and Codex are built in. Add more from the
   [ACP registry](https://agentclientprotocol.com) in Settings → Agents;
   oren downloads them into `~/.oren/agents` and checks their checksums.
+- **loop**, when you have it installed: oren runs your own
+  [loop](https://github.com/notshekhar/loop) (1.5.0 or newer) with its models.
 - **Sign in, update, switch off.** Settings → Agents shows each agent's
   version, whether an update is out, and whether you're signed in.
 - **Everything the agent sends:** streaming replies, thinking, tool calls and
@@ -62,6 +64,8 @@ installed — sign in from **Settings → Agents**.
     appears while it streams;
   - make artifacts (pages, documents, diagrams, code) that preview in the
     chat and open beside it; every thread in a folder shares them;
+  - make mini apps: small tools with a page, a server and data of their own,
+    which you open beside the chat and find again under Apps (`⌘⌥O`);
   - start subthreads on any model and effort of its own agent, which report
     back when they finish (and can message their parent on the way);
   - read and change oren's settings.

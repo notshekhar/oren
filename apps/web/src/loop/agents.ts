@@ -36,7 +36,7 @@ export interface AgentRow {
   readonly builtin: boolean;
   readonly registryId?: string;
   readonly enabled: boolean;
-  readonly source: "bundled" | "binary" | "npx" | "uvx";
+  readonly source: "bundled" | "path" | "binary" | "npx" | "uvx";
   readonly version?: string;
   readonly latestVersion?: string;
   readonly updateAvailable: boolean;

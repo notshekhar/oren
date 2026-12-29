@@ -478,6 +478,27 @@ const MIGRATIONS: readonly string[] = [
     VALUES (date(NEW.at / 1000, 'unixepoch', 'localtime'), NEW.agent, NEW.session_id);
   END;
   `,
+
+  // Mini apps (src/miniApps): their code and data are folders under ~/.oren/apps, by id. They outlive the thread that made them.
+  `
+  CREATE TABLE apps (
+    id TEXT PRIMARY KEY,
+    session_id TEXT REFERENCES sessions(id) ON DELETE SET NULL,
+    name TEXT NOT NULL,
+    about TEXT NOT NULL,
+    icon TEXT NOT NULL,
+    color TEXT NOT NULL,
+    version INTEGER NOT NULL,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
+  `,
+
+  // An app belongs to the project it was made in, and still does once that thread is deleted.
+  `
+  ALTER TABLE apps ADD COLUMN project TEXT;
+  UPDATE apps SET project = (SELECT cwd FROM sessions WHERE sessions.id = apps.session_id);
+  `,
 ];
 
 export function openDatabase(path: string): DatabaseSync {

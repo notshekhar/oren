@@ -1,0 +1,284 @@
+/**
+ * Mini apps as they really run: the worker as the build makes it, under
+ * Electron's own Node, which has the SQLite and the TypeScript it uses.
+ */
+import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+
+import type { MiniApp } from "@oren/genui/app";
+
+import { McpSession } from "../mcp/protocol.js";
+import { miniAppTools } from "../mcp/tools/miniApps.js";
+import { openStore } from "../store/index.js";
+import { answerAppRequest } from "./appServer.js";
+import { MiniApps, type AppPreview, type AppShot } from "./index.js";
+
+const electron = (() => {
+  try {
+    return createRequire(import.meta.url)("electron") as string;
+  } catch {
+    return null;
+  }
+})();
+
+const SERVER = `
+interface Drink { kind: string }
+export default {
+  schema: ["CREATE TABLE drinks (id INTEGER PRIMARY KEY, kind TEXT NOT NULL)"],
+  actions: {
+    add: { description: "Log a drink", input: { kind: { type: "string", enum: ["water", "coffee"] } },
+      run({ kind }: Drink, { db }) { db.run("INSERT INTO drinks (kind) VALUES (?)", [kind]); } },
+    all: { run: (_: unknown, { db }) => db.all("SELECT kind FROM drinks ORDER BY id").map((row: Drink) => row.kind) },
+    addThenFail: { run(_: unknown, { db }) { db.run("INSERT INTO drinks (kind) VALUES ('half')"); throw new Error("changed my mind"); } },
+  },
+};`;
+const PAGE = "<!doctype html><h1>Drinks</h1>";
+
+let bundle: string;
+beforeAll(async () => {
+  bundle = mkdtempSync(join(tmpdir(), "oren-app-worker-"));
+  const result = await Bun.build({ entrypoints: [join(import.meta.dir, "appWorker.ts")], outdir: bundle, target: "node", format: "cjs", naming: "worker.cjs" });
+  if (!result.success) throw new Error(result.logs.map(String).join("\n"));
+});
+afterAll(() => rmSync(bundle, { recursive: true, force: true }));
+
+const cleanups: (() => void)[] = [];
+afterEach(() => cleanups.splice(0).forEach((clean) => clean()));
+
+const drawn = (console: AppShot["console"] = []): AppPreview => async () => ({ png: Buffer.from("png"), console });
+
+function setup({ preview = drawn(), idleMs, actionTimeoutMs = 10_000 }: { preview?: AppPreview; idleMs?: number; actionTimeoutMs?: number } = {}) {
+  const home = mkdtempSync(join(tmpdir(), "oren-apps-"));
+  const store = openStore(join(home, "oren.db"));
+  store.sessions.create({ id: "thread-1", cwd: home, provider: "claude", model: "default" } as Parameters<typeof store.sessions.create>[0]);
+  const seen: MiniApp[] = [];
+  const open = () => {
+    const apps = new MiniApps({ root: join(home, "apps"), store: store.miniApps, runtime: { worker: join(bundle, "worker.cjs"), execPath: electron!, actionTimeoutMs }, preview, changed: (app) => seen.push(app), idleMs });
+    cleanups.unshift(() => apps.stop());
+    return apps;
+  };
+  cleanups.push(() => {
+    store.db.close();
+    rmSync(home, { recursive: true, force: true });
+  });
+  return { home, store, seen, open, apps: open() };
+}
+
+const text = (files: Record<string, string>) => Object.fromEntries(Object.entries(files).map(([path, body]) => [path, Buffer.from(body)]));
+
+async function make(apps: MiniApps, server = SERVER, tries: { action: string; input: unknown }[] = []) {
+  const outcome = await apps.save({ sessionId: "thread-1", face: { name: "Sips" }, files: text({ "server.ts": server, "page/index.html": PAGE }), tries });
+  if (!outcome.app) throw new Error(outcome.problem!);
+  return outcome.app;
+}
+
+const ask = async (apps: MiniApps, id: string, action: string, input: unknown = {}) => JSON.parse(await apps.call(id, action, JSON.stringify(input))) as unknown;
+const isAlive = (pid: number) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+};
+const workers = () =>
+  Bun.spawnSync(["pgrep", "-f", join(bundle, "worker.cjs")]).stdout.toString().split("\n").filter(Boolean).map(Number).filter(isAlive);
+
+describe.skipIf(!electron)("a mini app", () => {
+  test("keeps its data when oren starts again", async () => {
+    const { apps, open } = setup();
+    const { id } = await make(apps);
+    await ask(apps, id, "add", { kind: "water" });
+    apps.stop();
+    const later = open();
+    expect(await ask(later, id, "all")).toEqual(["water"]);
+    expect(later.get(id)).toMatchObject({ name: "Sips", state: "running", version: 1 });
+  });
+
+  test("keeps its data through a change, and what was tried on the draft isn't in it", async () => {
+    const { apps } = setup();
+    const { id } = await make(apps, SERVER, [{ action: "add", input: { kind: "coffee" } }]);
+    expect(await ask(apps, id, "all")).toEqual([]);
+    await ask(apps, id, "add", { kind: "water" });
+    const server = SERVER.replace('NOT NULL)"]', 'NOT NULL)", "ALTER TABLE drinks ADD COLUMN size INTEGER DEFAULT 3"]').replace("SELECT kind", "SELECT kind || size AS kind");
+    const outcome = await apps.save({ id, sessionId: "thread-1", face: {}, files: text({ "server.ts": server }), tries: [{ action: "add", input: { kind: "coffee" } }, { action: "all", input: {} }] });
+    expect(outcome.answers.at(-1)).toEqual({ action: "all", answer: '["water3","coffee3"]' });
+    expect(outcome.app).toMatchObject({ id, name: "Sips", version: 2 });
+    expect(await ask(apps, id, "all")).toEqual(["water3"]);
+  });
+
+  test("a change that doesn't work leaves the app as it was, and no draft behind", async () => {
+    const { apps, home } = setup();
+    const { id } = await make(apps);
+    await ask(apps, id, "add", { kind: "water" });
+    const change = async (files: Record<string, string>) => (await apps.save({ id, sessionId: "thread-1", face: {}, files: text(files), tries: [{ action: "all", input: {} }] })).problem;
+    expect(await change({ "server.ts": SERVER.replace("db.all(", "nope(") })).toContain("'nope' is not defined");
+    expect(await change({ "server.ts": SERVER.replace("kind TEXT", "kind INTEGER") })).toContain("has already run on the saved data");
+    expect(await change({ "server.ts": "export default {" })).toContain("server.ts");
+    expect(await ask(apps, id, "all")).toEqual(["water"]);
+    expect(apps.get(id).version).toBe(1);
+    expect(readdirSync(join(home, "apps", "drafts"))).toEqual([]);
+  });
+
+  test("a page with errors is not shown to the person", async () => {
+    const { apps } = setup({ preview: drawn([{ level: "error", text: "Uncaught ReferenceError: chart" }]) });
+    await expect(make(apps)).rejects.toThrow("Uncaught ReferenceError: chart");
+    expect(apps.list()).toEqual([]);
+  });
+
+  test("an action that fails changes nothing, and says what was wrong", async () => {
+    const { apps } = setup();
+    const { id } = await make(apps);
+    await expect(ask(apps, id, "addThenFail")).rejects.toThrow("changed my mind");
+    await expect(ask(apps, id, "add", { kind: "wine" })).rejects.toThrow('"kind" must be one of water, coffee');
+    await expect(ask(apps, id, "add")).rejects.toThrow('needs "kind"');
+    expect(await ask(apps, id, "all")).toEqual([]);
+    expect(apps.log(id).map(({ text: line }) => line).join("\n")).toContain("server.ts:9");
+  });
+
+  test("stops when nobody uses it, starts again by itself, and is gone when oren quits", async () => {
+    const { apps, seen } = setup({ idleMs: 300 });
+    const { id } = await make(apps);
+    await apps.start(id);
+    expect(workers()).toHaveLength(1);
+    await Bun.sleep(900);
+    expect(apps.get(id).state).toBe("stopped");
+    expect(workers()).toEqual([]);
+    expect(await ask(apps, id, "all")).toEqual([]);
+    apps.stop();
+    await Bun.sleep(200);
+    expect(workers()).toEqual([]);
+    expect(seen.map(({ state }) => state).slice(-2)).toEqual(["running", "stopped"]);
+  });
+
+  test("one that can't start says why, and starts once it is mended", async () => {
+    const { apps, home, seen } = setup();
+    const { id } = await make(apps);
+    const file = join(home, "apps", id, "code", "server.ts");
+    writeFileSync(file, "throw new Error('broken on purpose')");
+    await expect(apps.start(id)).rejects.toThrow("broken on purpose");
+    expect(apps.get(id)).toMatchObject({ state: "failed", error: expect.stringContaining("broken on purpose") });
+    const news = seen.length;
+    await expect(ask(apps, id, "all")).rejects.toThrow("broken on purpose");
+    // An action doesn't try again, or the page and the start would set each other off forever.
+    expect(seen).toHaveLength(news);
+    writeFileSync(file, SERVER);
+    await apps.start(id);
+    expect(apps.get(id)).toMatchObject({ state: "running", error: null });
+  });
+});
+
+describe.skipIf(!electron)("the box", () => {
+  /** An app whose `out` action runs `code` and gives back what it came to. */
+  async function boxed(options: Parameters<typeof setup>[0] = {}) {
+    const setUp = setup(options);
+    const run = `export default { schema: ["CREATE TABLE t (a)"], actions: {
+      out: { input: { code: { type: "string" } }, run: ({ code }, { db }) => new Function("db", code)(db) },
+      load: { input: { name: { type: "string" } }, run: ({ name }) => import(name).then(() => "loaded") },
+      wait: { run: () => new Promise(() => {}) },
+    } };`;
+    const { id } = await make(setUp.apps, run);
+    return { ...setUp, id, out: (code: string) => ask(setUp.apps, id, "out", { code }) };
+  }
+
+  test("has no way to files, the network, programs, other processes or oren", async () => {
+    const { out, apps, id } = await boxed();
+    const names = ["process", "require", "module", "fetch", "WebSocket", "XMLHttpRequest", "Buffer", "Deno", "Bun", "electron", "std", "os", "__sql", "__log", "WebAssembly"];
+    expect(await out(`return ${JSON.stringify(names)}.filter((name) => name in globalThis)`)).toEqual([]);
+    // The functions oren gave it are the box's own, and lead nowhere else.
+    expect(await out("return db.run.constructor('return typeof process + typeof require')()")).toBe("undefinedundefined");
+    for (const name of ["node:fs", "fs", "node:child_process", "electron", "https://example.com/a.js", "/etc/passwd", "../../../oren.db", "file:///etc/passwd"]) {
+      await expect(ask(apps, id, "load", { name })).rejects.toThrow("There is no");
+    }
+  });
+
+  test("its SQL can't leave its own file", async () => {
+    const { out, home } = await boxed();
+    const target = join(home, "outside.db");
+    const secrets = new DatabaseSync(target);
+    secrets.exec("CREATE TABLE secrets (a); INSERT INTO secrets VALUES ('mine')");
+    secrets.close();
+    mkdirSync(join(home, "elsewhere"));
+    const sql = (statement: string) => out(`return db.all(${JSON.stringify(statement)})`);
+    await expect(sql(`ATTACH '${target}' AS other`)).rejects.toThrow("not authorized");
+    await expect(sql(`VACUUM INTO '${join(home, "copy.db")}'`)).rejects.toThrow();
+    await expect(sql(`SELECT load_extension('/tmp/x')`)).rejects.toThrow();
+    await expect(sql(`SELECT readfile('/etc/passwd')`)).rejects.toThrow("no such function");
+    await expect(sql(`PRAGMA temp_store_directory = '${join(home, "elsewhere")}'`)).rejects.toThrow("not authorized");
+    await expect(sql("PRAGMA max_page_count = 4294967294")).rejects.toThrow("not authorized");
+    await expect(sql("COMMIT")).rejects.toThrow("not authorized");
+    await expect(sql("SELECT 1; DELETE FROM t")).rejects.toThrow("one statement");
+    expect(existsSync(join(home, "copy.db"))).toBe(false);
+  });
+
+  test("a loop without end and a memory without bound cost only the action", async () => {
+    const { out, apps, id } = await boxed({ actionTimeoutMs: 2_000 });
+    await expect(out("const all = []; for (;;) all.push(new Array(100000).fill(1))")).rejects.toThrow("memory");
+    await expect(out("for (;;);")).rejects.toThrow("never ends");
+    await expect(ask(apps, id, "wait")).rejects.toThrow("never happens");
+    expect(await out("return 1 + 1")).toBe(2);
+  });
+
+  test("a query without end ends the app, and the next action starts it again", async () => {
+    const { out } = await boxed({ actionTimeoutMs: 1_000 });
+    await expect(out('return db.all("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n) SELECT count(*) FROM n")')).rejects.toThrow("did not answer");
+    expect(await out("return 1 + 1")).toBe(2);
+  });
+
+  test("files outside the app can't be written or served", async () => {
+    const { apps, id } = await boxed();
+    for (const path of ["../outside.ts", "/tmp/a.ts", "page/../../a.html", "page/.hidden", "a/../b.ts", "data/app.db"]) {
+      await expect(apps.save({ id, sessionId: "thread-1", face: {}, files: text({ [path]: "x" }), tries: [] })).rejects.toThrow("can't be a file");
+    }
+    for (const path of ["../server.ts", "../../data/app.db", "..\\server.ts", "/etc/passwd"]) expect(await apps.pageFile(id, path)).toBeNull();
+    expect((await apps.pageFile(id, "index.html"))?.toString()).toBe(PAGE);
+  });
+});
+
+describe.skipIf(!electron)("an app's address", () => {
+  test("serves its page and does its actions, for that page only", async () => {
+    const { apps } = setup();
+    const { id } = await make(apps);
+    const url = `oren-app://${id}`;
+    const page = await answerAppRequest(apps, new Request(`${url}/`));
+    expect(await page.text()).toContain("<h1>Drinks</h1>");
+    expect(page.headers.get("content-security-policy")).toContain("connect-src 'self'");
+    const post = async (type: string, body: unknown) => {
+      const response = await answerAppRequest(apps, new Request(`${url}/.oren/call`, { method: "POST", headers: { "content-type": type }, body: JSON.stringify(body) }));
+      return (await response.json()) as unknown;
+    };
+    expect(await post("application/json", { action: "add", input: { kind: "water" } })).toEqual({ value: null });
+    // What another page's request is turned into on its way.
+    expect(await post("text/plain;charset=UTF-8", { action: "add", input: { kind: "water" } })).toEqual({ error: "Only the app's own page can use its actions." });
+    expect(await post("application/json", { action: "all", input: {} })).toEqual({ value: ["water"] });
+    expect((await answerAppRequest(apps, new Request(`${url}/../data/app.db`))).status).toBe(404);
+    expect((await answerAppRequest(apps, new Request("oren-app://nobody/"))).status).toBe(404);
+  });
+});
+
+describe.skipIf(!electron)("the agent's tools", () => {
+  test("save, list and read an app, and hear why one was not saved", async () => {
+    const { apps } = setup();
+    const mcp = new McpSession(() => miniAppTools(apps), { sessionId: "thread-1" }, { name: "oren", version: "0", instructions: "" });
+    const call = async (name: string, args: Record<string, unknown>) => {
+      const response = await mcp.handle({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } });
+      const { content, isError } = (response as { result: { content: { text: string; type: string }[]; isError?: boolean } }).result;
+      return { text: content[0]!.text, images: content.length - 1, isError: isError === true };
+    };
+    const files = { "server.ts": SERVER, "page/index.html": PAGE };
+    const saved = await call("app_save", { name: "Sips", icon: "cup", color: "orange", files, try: [{ action: "add", input: { kind: "water" } }] });
+    expect(saved).toMatchObject({ isError: false, images: 2 });
+    const { id } = JSON.parse(saved.text.split("\n")[0]!) as { id: string };
+    expect((await call("app_list", {})).text).toContain(id);
+    expect((await call("app_guide", {})).text).toContain("schema: SQLite statements");
+    expect((await call("app_read", { id })).text).toContain("=== page/index.html");
+    const refused = await call("app_save", { id, files: {}, try: [{ action: "add", input: { kind: "tea" } }] });
+    expect(refused).toMatchObject({ isError: true });
+    expect(refused.text).toStartWith("Not saved. ");
+    expect((await call("app_save", { name: "x", icon: "skull", files })).text).toContain("icon must be one of");
+  });
+});

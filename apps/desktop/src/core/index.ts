@@ -12,6 +12,8 @@ import { join } from "node:path";
 
 import { imageFinderFor, withSavedImages } from "../acp/generatedImages.js";
 import { Apis } from "../apis/index.js";
+import { MiniApps, type AppPreview } from "../miniApps/index.js";
+import type { AppRuntime } from "../miniApps/appProcess.js";
 import { Automation } from "../automation/index.js";
 import type { Clock } from "../automation/scheduler.js";
 import type { SessionStatus } from "../automation/threads.js";
@@ -43,6 +45,7 @@ import { databaseHandlers } from "./handlers/databases.js";
 import { deviceHandlers } from "./handlers/devices.js";
 import { exportHandlers } from "./handlers/export.js";
 import { keybindingHandlers } from "./handlers/keybindings.js";
+import { miniAppHandlers } from "./handlers/miniApps.js";
 import { mcpHandlers } from "./handlers/mcp.js";
 import { serverHandlers } from "./handlers/server.js";
 import { importHandlers } from "./handlers/imports.js";
@@ -112,6 +115,8 @@ export interface OrenCoreOptions {
   readonly devices?: DeviceService;
   /** Draws an agent's page out of sight; the page tools don't exist without it. */
   readonly previewPage?: PagePreview;
+  /** Mini apps: the folder they are kept in, what runs them, and what draws their pages out of sight; there are none without it. */
+  readonly miniApps?: { readonly root: string; readonly runtime: AppRuntime; readonly preview: AppPreview };
   /** Settings the desktop shell keeps, for oren's settings tools. */
   readonly appSettings?: readonly AppSetting[];
 }
@@ -142,6 +147,7 @@ export class OrenCore extends EventEmitter<{ notification: [Notification] }> {
   readonly #databaseSessions: DatabaseSessions;
   /** The API panel. */
   readonly #apis: Apis;
+  readonly miniApps: MiniApps | undefined;
 
   constructor(options: OrenCoreOptions) {
     super();
@@ -278,6 +284,8 @@ export class OrenCore extends EventEmitter<{ notification: [Notification] }> {
       scriptWorker: options.apiScriptWorker,
       trash: options.trash,
     });
+    this.miniApps =
+      options.miniApps && new MiniApps({ ...options.miniApps, store: options.store.miniApps, changed: (app) => notify("app.changed", app) });
     this.#tools = orenTools({
       store: options.store,
       subthreads,
@@ -293,6 +301,7 @@ export class OrenCore extends EventEmitter<{ notification: [Notification] }> {
       artifactChanged: (artifact: ArtifactRow) => notify("artifact.changed", { sessionId: artifact.sessionId, artifact }),
       reportGoal: (sessionId, status, note) => goals.report(sessionId, status, note),
       ...(options.previewPage ? { pages: { files: messageImages, preview: options.previewPage } } : {}),
+      ...(this.miniApps ? { miniApps: this.miniApps } : {}),
       ...(options.devices
         ? { devices: { service: options.devices, used: (sessionId, deviceId) => notify("device.used", { sessionId, deviceId }) } }
         : {}),
@@ -308,6 +317,7 @@ export class OrenCore extends EventEmitter<{ notification: [Notification] }> {
       ...worktreeHandlers(deps),
       ...checkpointHandlers(deps),
       ...artifactHandlers(deps),
+      ...(this.miniApps ? miniAppHandlers(this.miniApps) : {}),
       ...mcpHandlers(deps, () => ({
         name: OREN_SERVER_NAME,
         tools: this.#tools.map(({ name, description }) => ({ name, description })),
@@ -371,6 +381,7 @@ export class OrenCore extends EventEmitter<{ notification: [Notification] }> {
     this.#live.flush();
     this.#databaseSessions.closeAll();
     this.#apis.close();
+    this.miniApps?.stop();
     await this.#pool.stopAll();
     this.#store.db.close();
   }

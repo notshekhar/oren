@@ -53,6 +53,7 @@ const STATIC_KEYBINDING_COMMANDS = [
   "rightPanel.closeTab",
   "rightPanel.files",
   "rightPanel.artifacts",
+  "rightPanel.apps",
   "rightPanel.sandbox",
   "rightPanel.device",
   "rightPanel.database",

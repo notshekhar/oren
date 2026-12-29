@@ -8,6 +8,7 @@ import {
   Files,
   Globe2,
   LayersIcon,
+  LayoutGridIcon,
   Smartphone,
   TerminalSquare,
   X,
@@ -34,6 +35,7 @@ import { COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS } from "~/workspaceTitlebar";
 
 import { PreviewPanelShell, type PreviewPanelMode } from "./preview/PreviewPanelShell";
 import { PierreEntryIcon } from "./chat/PierreEntryIcon";
+import { AppIcon } from "./apps/AppIcon";
 import { ArtifactKindIcon } from "./loop/artifactKind";
 import { AddSurfaceMenu, RightPanelEmptyState, type SurfaceOpeners } from "./RightPanelSurfaceChoices";
 
@@ -76,6 +78,10 @@ function surfaceTitle(
       return "Artifacts";
     case "artifact":
       return surface.title || "Artifact";
+    case "apps":
+      return "Apps";
+    case "app":
+      return surface.name;
     case "sandbox":
       return surface.title;
     case "device":
@@ -149,6 +155,10 @@ function SurfaceIcon({
       return <LayersIcon className="size-3.5 shrink-0" />;
     case "artifact":
       return <ArtifactKindIcon kind={surface.artifactKind ?? null} />;
+    case "apps":
+      return <LayoutGridIcon className="size-3.5 shrink-0" />;
+    case "app":
+      return <AppIcon color={surface.color} icon={surface.icon} size={16} />;
     case "sandbox":
       return <Braces className="size-3.5 shrink-0" />;
     case "device":

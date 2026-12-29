@@ -39,6 +39,8 @@ const PARAGRAPH_BREAK = "\n\n";
 export interface TranslatorOptions {
   /** The agent whose updates these are; its context readings carry it. */
   readonly agentId?: string;
+  /** Whether the agent is loop, whose tools need no mapping (toolMap.ts). */
+  readonly fromLoop?: boolean;
   /** Compaction the person asked for draws as "manual"; the agent's own as "auto". */
   readonly compactionReason?: "manual" | "auto";
   /** Finds the file an image tool saved, for an agent that reports none (generatedImages.ts). */
@@ -74,6 +76,7 @@ export function contextUsageEvents(
 export class TurnTranslator {
   readonly #calls = new Map<string, CallState>();
   readonly #agentId: string | undefined;
+  readonly #fromLoop: boolean;
   readonly #compactionReason: "manual" | "auto";
   readonly #findImage: ImageFinder | undefined;
   readonly #saveImages: SaveImages | undefined;
@@ -83,6 +86,7 @@ export class TurnTranslator {
 
   constructor(options: TranslatorOptions = {}) {
     this.#agentId = options.agentId;
+    this.#fromLoop = options.fromLoop ?? false;
     this.#compactionReason = options.compactionReason ?? "auto";
     this.#findImage = options.findImage;
     this.#saveImages = options.saveImages;
@@ -162,6 +166,7 @@ export class TurnTranslator {
         rawInput: call.rawInput,
         content: call.content ?? [],
         locations: call.locations ?? [],
+        fromLoop: this.#fromLoop,
       },
       reportedInput: undefined,
       streamedOutput: "",
@@ -196,6 +201,7 @@ export class TurnTranslator {
       rawInput: hasInput(update.rawInput) ? update.rawInput : facts.rawInput,
       content: update.content ?? facts.content,
       locations: update.locations ?? facts.locations,
+      fromLoop: this.#fromLoop,
     };
     // Drawn in the to-do panel when it was announced; its progress has no row to change.
     if (checklistOf(state.facts)) return [];
