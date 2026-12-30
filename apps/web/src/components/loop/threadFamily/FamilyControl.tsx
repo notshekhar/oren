@@ -76,7 +76,8 @@ export const FamilyControl = memo(function FamilyControl({ environmentId, thread
         aria-label="Subthreads and branches"
         className="w-[min(26rem,calc(100vw-2rem))]"
         side="top"
-        viewportClassName="max-h-[min(28rem,var(--available-height))] p-1"
+        // From the window's height, not `--available-height`: that is no length while the popup is measured, so a `min()` with it caps nothing.
+        viewportClassName="max-h-[min(28rem,calc(100vh-5rem))] p-1"
       >
         <FamilyList family={family} onOpen={() => setOpen(false)} openThreadId={threadId} />
       </PopoverPopup>
