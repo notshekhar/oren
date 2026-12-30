@@ -1,39 +1,38 @@
-/** The helpers of a thread — its subthreads and subagents, and theirs — as its row and popup show them, and the branches made from it. */
+/** The helpers of a thread — its subthreads, subagents and branches, and theirs — as its row and the footer's list show them. */
 import { descendantsOf } from "../sidebarThreadFamily.logic";
 import type { SidebarThreadRow } from "../sidebarThreads.logic";
 
 export type HelperState = "asking" | "working" | "done";
 
-/** Most urgent first: the popup's order, and what the news speaks of. */
+/** Most urgent first: the list's order, and what the news speaks of. */
 const URGENCY: readonly HelperState[] = ["asking", "working", "done"];
 
 export interface HelperRow {
   readonly row: SidebarThreadRow;
   readonly state: HelperState;
-  /** 0 for the thread's own helper, 1 for a helper's helper, and so on. */
-  readonly depth: number;
 }
 
-export function helperStateOf(row: SidebarThreadRow): HelperState {
+/** A branch is a conversation of your own; the rest an agent started. */
+export const isBranch = ({ row }: HelperRow) => row.kind === "branch";
+
+function helperStateOf(row: SidebarThreadRow): HelperState {
   if (row.state === "needs-you") return "asking";
   return row.state === "working" ? "working" : "done";
 }
 
-/** How urgent a helper is with everything under it. */
-function familyRank(row: SidebarThreadRow): number {
-  return Math.min(...[row, ...descendantsOf(row)].map((member) => URGENCY.indexOf(helperStateOf(member))));
+/** `rows` as one flat list, the most urgent first, then the latest used. */
+export function helperRows(rows: readonly SidebarThreadRow[]): HelperRow[] {
+  return rows
+    .map((row) => ({ row, state: helperStateOf(row) }))
+    .toSorted(
+      (left, right) =>
+        URGENCY.indexOf(left.state) - URGENCY.indexOf(right.state) || Date.parse(right.row.updatedAt) - Date.parse(left.row.updatedAt),
+    );
 }
 
-/** Every helper under `parent`, the most urgent first, each followed by its own helpers. */
-export function helpersOf(parent: SidebarThreadRow, depth = 0): HelperRow[] {
-  return parent.children
-    .toSorted((left, right) => familyRank(left) - familyRank(right))
-    .flatMap((row) => [{ row, state: helperStateOf(row), depth }, ...helpersOf(row, depth + 1)]);
-}
-
-/** The branches of a thread as the popup lists them: each also has a row of its own, by its own day. */
-export function branchRows(branches: readonly SidebarThreadRow[]): HelperRow[] {
-  return branches.map((row) => ({ row, state: helperStateOf(row), depth: 0 }));
+/** Every helper under `parent`, however deep. */
+export function helpersOf(parent: SidebarThreadRow): HelperRow[] {
+  return helperRows(descendantsOf(parent));
 }
 
 export interface HelperSummary {
@@ -59,4 +58,17 @@ export function helperSummary(helpers: readonly HelperRow[], failures = 0): Help
 /** The agents behind helpers in one state, each once. */
 export function helperAgents(helpers: readonly HelperRow[], state: HelperState): string[] {
   return [...new Set(helpers.filter((helper) => helper.state === state).flatMap(({ row }) => row.agents.slice(0, 1)))];
+}
+
+const counted = (count: number, one: string, many: string) => (count > 0 ? [`${count} ${count === 1 ? one : many}`] : []);
+
+export function countKinds(helpers: readonly HelperRow[]): { readonly subthreads: number; readonly branches: number } {
+  const branches = helpers.filter(isBranch).length;
+  return { subthreads: helpers.length - branches, branches };
+}
+
+/** "4 subthreads, 1 branch". */
+export function countLabel(helpers: readonly HelperRow[]): string {
+  const { subthreads, branches } = countKinds(helpers);
+  return [...counted(subthreads, "subthread", "subthreads"), ...counted(branches, "branch", "branches")].join(", ");
 }

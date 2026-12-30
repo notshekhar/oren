@@ -81,6 +81,8 @@ export class Subthreads {
    * report back.
    */
   readonly #awaited = new Map<string, string>();
+  /** Who started each subthread, where that is not its parent: one a subthread started (see `start`). */
+  readonly #starters = new Map<string, string>();
   #mailId = 0;
 
   constructor(deps: SubthreadDeps) {
@@ -88,16 +90,23 @@ export class Subthreads {
     this.#now = deps.now ?? Date.now;
   }
 
-  start(parentId: string, input: StartSubthread): ThreadView {
-    const parent = this.#row(parentId);
-    const choice = subthreadChoice(this.#deps.store, parent, input);
+  /**
+   * A subthread sits under the person's own thread, also when another
+   * subthread starts it: a family is one flat list, never a tree. The thread
+   * that started it still hears its reply.
+   */
+  start(starterId: string, input: StartSubthread): ThreadView {
+    const starter = this.#row(starterId);
+    const parentId = this.#familyHead(starter).id;
+    const choice = subthreadChoice(this.#deps.store, starter, input);
     const { agentId, model: agentModel } = splitModelId(choice.model);
     const id = randomUUID();
     const title = input.title?.trim() || input.prompt.trim().split("\n")[0]!.slice(0, 80);
-    this.#deps.store.sessions.create({ id, cwd: parent.cwd, provider: agentId, model: agentModel, parentId, kind: "subthread", name: title, worktreePath: parent.worktreePath, branch: parent.branch });
+    this.#deps.store.sessions.create({ id, cwd: starter.cwd, provider: agentId, model: agentModel, parentId, kind: "subthread", name: title, worktreePath: starter.worktreePath, branch: starter.branch });
     saveThreadChoices(this.#deps.store.sessions, id, choicesOf(choice));
     this.#deps.live.status(id, "created");
-    this.#awaited.set(id, parentId);
+    if (parentId !== starterId) this.#starters.set(id, starterId);
+    this.#awaited.set(id, starterId);
     this.#deps.turns.start({
       sessionId: id,
       input: input.prompt,
@@ -105,7 +114,7 @@ export class Subthreads {
       ...(choice.effort ? { thinking: choice.effort } : {}),
       ...(choice.mode ? { mode: choice.mode } : {}),
       ...(choice.fast === undefined ? {} : { fast: choice.fast }),
-      team: { kind: "spawn", from: { id: parent.id, title: threadTitle(parent) }, title },
+      team: { kind: "spawn", from: { id: starter.id, title: threadTitle(starter) }, title },
     });
     return this.read(id);
   }
@@ -128,7 +137,7 @@ export class Subthreads {
   messageParent(childId: string, text: string): ThreadView {
     const child = this.#row(childId);
     if (child.kind !== "subthread" || !child.parentId) throw new Error("only a subthread can message the thread that started it");
-    const parent = this.#row(child.parentId);
+    const parent = this.#row(this.#starters.get(childId) ?? child.parentId);
     if (parent.archivedAt !== null) throw new Error("the thread that started you is archived");
     const prompt = `Subthread "${threadTitle(child)}" (thread_id ${child.id}) sent you a message:\n\n${text}`;
     this.#deps.turns.start({ sessionId: parent.id, input: prompt, team: this.#mail(child, "message", text) });
@@ -161,7 +170,7 @@ export class Subthreads {
    */
   async stop(callerId: string, threadId: string): Promise<ThreadView> {
     const thread = this.#other(callerId, threadId);
-    if (thread.parentId !== callerId && this.#awaited.get(threadId) !== callerId) {
+    if (!this.startedBy(callerId, thread) && this.#awaited.get(threadId) !== callerId) {
       throw new Error(`you can only stop a thread you started or sent work to; ${threadId} is neither`);
     }
     // Stopped on the caller's word: it doesn't need to hear back.
@@ -202,6 +211,24 @@ export class Subthreads {
   #mail(from: SessionRow, kind: "message" | "report", text: string) {
     const ref = { id: from.id, title: threadTitle(from) };
     return { kind: "mail", mail: [{ id: ++this.#mailId, from: ref, kind, text, ts: this.#now() }] };
+  }
+
+  /** Whether `callerId` started `thread`. Its parent did, unless this run of oren saw another thread do it. */
+  startedBy(callerId: string, thread: SessionRow): boolean {
+    return (this.#starters.get(thread.id) ?? thread.parentId) === callerId;
+  }
+
+  /** The thread at the top of `thread`'s family: up through what agents started, to one the person did. */
+  #familyHead(thread: SessionRow): SessionRow {
+    const seen = new Set([thread.id]);
+    let head = thread;
+    while (head.kind === "subthread" || head.kind === "subagent") {
+      const above = head.parentId ? this.#deps.store.sessions.get(head.parentId) : null;
+      if (!above || seen.has(above.id)) break;
+      seen.add(above.id);
+      head = above;
+    }
+    return head;
   }
 
   #row(sessionId: string): SessionRow {

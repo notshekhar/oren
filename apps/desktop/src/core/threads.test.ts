@@ -168,6 +168,39 @@ describe("subthreads", () => {
     await core.stop();
   });
 
+  test("one a subthread starts sits beside it under the person's thread, and still answers the one that started it", async () => {
+    const { core, ended } = harness(replyScript);
+    const main = await newThread(core);
+    const start = async (from: string, title: string) => {
+      const reported = ended(from);
+      const { threadId } = JSON.parse((await runTool(core, "thread_start", from, { prompt: "go", title })).text) as { threadId: string };
+      await reported;
+      return threadId;
+    };
+    const first = await start(main, "First");
+    const mainBefore = (await messages(core, main)).length;
+    const second = await start(first, "Second");
+
+    const rows = (await core.call("session.list", {})) as { id: string; parentId?: string }[];
+    expect(rows.find((row) => row.id === second)?.parentId).toBe(main);
+    expect((await messages(core, second))[0]!.parts[0]).toMatchObject({ data: { kind: "spawn", from: { id: first } } });
+    expect((await messages(core, first)).at(-2)!.parts[0]).toMatchObject({ data: { mail: [{ kind: "report", from: { id: second } }] } });
+
+    const own = async (caller: string) => {
+      const { threads } = JSON.parse((await runTool(core, "thread_list", caller, { subthreads: true })).text) as { threads: { threadId: string }[] };
+      return threads.map(({ threadId }) => threadId);
+    };
+    expect(await own(first)).toEqual([second]);
+    expect(await own(main)).toEqual([first]);
+
+    const heard = ended(first);
+    const answer = JSON.parse((await runTool(core, "thread_message_parent", second, { message: "Which one?" })).text) as { threadId: string };
+    await heard;
+    expect(answer.threadId).toBe(first);
+    expect((await messages(core, main)).length).toBe(mainBefore);
+    await core.stop();
+  });
+
   test("a turn you run in a subthread yourself doesn't report to the parent", async () => {
     const { core, ended } = harness(replyScript);
     const parent = await newThread(core);

@@ -4,6 +4,7 @@ import type { StartSubthread, Subthreads, ThreadView } from "../../core/subthrea
 import { subthreadOptions } from "../../core/subthreadChoices.js";
 import { listableThreads, threadConversation, threadListing } from "../../core/threadListing.js";
 import type { Store } from "../../store/index.js";
+import type { SessionRow } from "../../store/sessions.js";
 import { textResult, type OrenTool } from "../protocol.js";
 import { listPage, listQueryOf, listQuerySchema } from "./listQuery.js";
 
@@ -62,7 +63,7 @@ export function threadTools(deps: ThreadToolDeps): OrenTool[] {
         "Start a subthread: a child thread where any agent oren has (or another copy of you) works on a task in the same folder, " +
         "on any of that agent's models, effort levels and permission modes (thread_agents lists them). " +
         "Returns at once with its id; you get a message with its reply when it finishes, so don't poll. " +
-        "The person sees it under this thread and can open it.",
+        "The person sees it in the footer of their thread and can open it; one started from a subthread is listed there too, beside yours.",
       inputSchema: {
         type: "object",
         properties: {
@@ -142,7 +143,7 @@ export function threadTools(deps: ThreadToolDeps): OrenTool[] {
         const query = listQueryOf(args);
         const rows = listableThreads(store, sessionId, {
           ...(query.cwd ? { cwd: query.cwd } : {}),
-          subthreads: args["subthreads"] === true,
+          ...(args["subthreads"] === true ? { startedBy: (row: SessionRow) => subthreads.startedBy(sessionId, row) } : {}),
         });
         const page = listPage(rows, query, (row) => ({
           title: row.name ?? row.firstUserMessage ?? "",

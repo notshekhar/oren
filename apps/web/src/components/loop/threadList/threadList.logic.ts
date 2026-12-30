@@ -6,10 +6,9 @@
  * it, so a row never moves while you are reading or reaching for it. What a
  * thread is doing shows on its row instead (rowMark.ts).
  *
- * Helpers — subthreads and subagents — have no row of their own: they ride on
- * their parent's, behind its count (helpers.logic.ts). A branch is a
- * conversation you started, so it is a row like any other, and its parent
- * lists it too: the two can be days apart.
+ * What came out of a thread — subthreads, subagents, branches — has no row of
+ * its own: it rides on the thread's, as a count (helpers.logic.ts), and the
+ * chat's footer lists it (threadFamily/).
  */
 import type { EnvironmentThreadShell } from "@loop/runtime/state/models";
 
@@ -23,8 +22,6 @@ export interface ThreadListRow extends SidebarThreadRow {
   readonly sharesTitle: boolean;
   /** The title of the thread a branch was made from; null when it isn't one, or that thread isn't listed. */
   readonly branchedFrom: string | null;
-  /** The branches made from it, or from its helpers, newest first. */
-  readonly branches: readonly SidebarThreadRow[];
 }
 
 export interface ThreadListGroup {
@@ -40,8 +37,6 @@ const LABELS: Readonly<Record<DayGroupId, string>> = {
   week: "Last 7 days",
   older: "Older",
 };
-
-const isHelper = (row: SidebarThreadRow) => row.kind === "subthread" || row.kind === "subagent";
 
 /** The start of the day `daysAgo` days before `now`, here: by the calendar, since a day is not always 24 hours. */
 function dayStart(now: Date, daysAgo: number): number {
@@ -67,29 +62,30 @@ export interface ThreadListProject {
   readonly environmentId: string;
 }
 
-/** The project's rows, each carrying its helpers as `children`: also one that works in another folder. */
+/** When you last wrote in a thread or in a branch of it: a branch is you going on with the thread. */
+function lastPromptInFamily(row: SidebarThreadRow): string {
+  const branches = descendantsOf(row).filter(({ kind }) => kind === "branch");
+  return branches.reduce((latest, branch) => (lastPrompt(branch) > lastPrompt(latest) ? branch : latest), row).lastPromptAt;
+}
+
+/** The project's rows, each carrying its family as `children`: also one that works in another folder. */
 function listRows(
   threads: readonly EnvironmentThreadShell[],
   project: ThreadListProject,
   options: SidebarThreadOptions,
 ): ThreadListRow[] {
   const all = threads.filter((thread) => thread.archivedAt === null).map((thread) => classifySidebarThread(thread, options));
-  const rows = nestThreadRows(all, isHelper).filter(
+  const rows = nestThreadRows(all).filter(
     (row) => row.projectId === project.id && row.environmentId === project.environmentId,
   );
   const titles = new Map<string, string>(all.map((row) => [row.id, row.title]));
-  const branches = all.filter(({ kind }) => kind === "branch").toSorted(byLastPrompt);
-  const branchesOf = (row: SidebarThreadRow) => {
-    const family = new Set<string>([row, ...descendantsOf(row)].map(({ id }) => id));
-    return branches.filter(({ environmentId, parentId }) => environmentId === row.environmentId && parentId !== null && family.has(parentId));
-  };
   const uses = new Map<string, number>();
   for (const row of rows) uses.set(row.title, (uses.get(row.title) ?? 0) + 1);
   return rows.map((row) => ({
     ...row,
+    lastPromptAt: lastPromptInFamily(row),
     sharesTitle: uses.get(row.title)! > 1,
     branchedFrom: (row.kind === "branch" && row.parentId && titles.get(row.parentId)) || null,
-    branches: branchesOf(row),
   }));
 }
 
@@ -119,7 +115,7 @@ export function buildThreadList(
 /** What a row draws. `updatedAt` is not here: it changes with every save of a running turn. */
 const DRAWN = ["title", "branch", "worktreePath", "state", "pinnedAt", "lastPromptAt", "kind", "parentId", "sharesTitle", "branchedFrom"] as const;
 
-/** Whether two rows draw the same, their helpers too: every refresh of the list makes new row objects. */
+/** Whether two rows draw the same, their families too: every refresh of the list makes new row objects. */
 export function sameThreadRow(left: SidebarThreadRow, right: SidebarThreadRow): boolean {
   if (left === right) return true;
   const a = left as Partial<ThreadListRow>;
@@ -129,8 +125,7 @@ export function sameThreadRow(left: SidebarThreadRow, right: SidebarThreadRow): 
     left.environmentId === right.environmentId &&
     DRAWN.every((key) => a[key] === b[key]) &&
     left.agents.join() === right.agents.join() &&
-    sameThreadRows(left.children, right.children) &&
-    sameThreadRows(a.branches ?? [], b.branches ?? [])
+    sameThreadRows(left.children, right.children)
   );
 }
 

@@ -5,7 +5,7 @@
 import { Link } from "@tanstack/react-router";
 import { scopedThreadKey, scopeThreadRef } from "@loop/runtime/environment";
 import { ArchiveIcon } from "lucide-react";
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo } from "react";
 
 import { useThreadHasDraft } from "../../../composerDraftStore";
 import { markThreadsSeen, useAnyThreadUnseen, useUnseenFailures, useUnseenTurn } from "../../../lib/unseenThreads";
@@ -19,21 +19,31 @@ import { Tooltip, TooltipPopup, TooltipTrigger } from "../../ui/tooltip";
 import { ThreadTitleField } from "../ThreadTitleField";
 import type { ThreadRowActions } from "../useThreadRowActions";
 import { AgentLogos } from "./AgentLogos";
-import { FamilyCount, HelperNews } from "./FamilyButton";
-import { FamilyPopup } from "./FamilyPopup";
-import { branchRows, helpersOf, type HelperRow } from "./helpers.logic";
+import { FamilyCount, HelperNews } from "./FamilyNotes";
+import { helpersOf, isBranch, type HelperRow } from "./helpers.logic";
 import { RowMark } from "./RowMark";
 import { ThreadStatusLine } from "./ThreadStatusLine";
 import { sameThreadRow, type ThreadListRow } from "./threadList.logic";
 import { WorkingDot } from "./WorkingDot";
 
-/** Whether the helpers have something to say, and their marks gone once you are in the thread and all are done. */
+function useSessionIds(helpers: readonly HelperRow[]): readonly string[] {
+  const key = helpers.map(({ row }) => loopSessionIdFor(row.id)).join("\n");
+  return useMemo(() => (key ? key.split("\n") : []), [key]);
+}
+
+/**
+ * The helpers with something to say, if any. What agents started reports to the
+ * thread, so being in it when all are done is seeing them. A branch reports to
+ * nobody: its answer stays news until you open the branch.
+ */
 function useHelperNews(helpers: readonly HelperRow[], parentOpen: boolean) {
   const busy = helpers.some(({ state }) => state !== "done");
-  const idsKey = helpers.map(({ row }) => loopSessionIdFor(row.id)).join("\n");
-  const ids = useMemo(() => (idsKey ? idsKey.split("\n") : []), [idsKey]);
+  const branches = useMemo(() => helpers.filter(isBranch), [helpers]);
+  const ids = useSessionIds(useMemo(() => helpers.filter((helper) => !isBranch(helper)), [helpers]));
+  const branchIds = useSessionIds(branches);
   const unseen = useAnyThreadUnseen(ids);
-  const failures = useUnseenFailures(ids);
+  const branchUnseen = useAnyThreadUnseen(branchIds);
+  const failures = useUnseenFailures(ids) + useUnseenFailures(branchIds);
   useEffect(() => {
     if (!parentOpen || busy || !unseen) return;
     const look = () => {
@@ -43,7 +53,8 @@ function useHelperNews(helpers: readonly HelperRow[], parentOpen: boolean) {
     window.addEventListener("focus", look);
     return () => window.removeEventListener("focus", look);
   }, [busy, ids, parentOpen, unseen]);
-  return { busy, news: busy || unseen, failures };
+  const quiet = branchUnseen ? branches : null;
+  return { news: busy || unseen ? helpers : quiet, failures };
 }
 
 function BranchMark({ from }: { from: string | null }) {
@@ -142,70 +153,52 @@ const openIn = ({ row, activeThreadId }: ThreadRowProps): string | null =>
 export const ThreadRow = memo(
   function ThreadRow(props: ThreadRowProps) {
     const { row, activeThreadId, openContextMenu, archive } = props;
-    const link = useRef<HTMLAnchorElement>(null);
     const helpers = useMemo(() => helpersOf(row), [row]);
-    const branches = useMemo(() => branchRows(row.branches), [row]);
-    const [familyOpen, setFamilyOpen] = useState(false);
-    const { busy: helpersBusy, news, failures } = useHelperNews(helpers, row.id === activeThreadId);
+    const { news, failures } = useHelperNews(helpers, row.id === activeThreadId);
     const facts = useRowMarkFacts(row, helpers, row.id === activeThreadId);
     const machine = useMachine(row.environmentId);
-    const opens = { open: familyOpen, onToggle: useCallback(() => setFamilyOpen((open) => !open), []) };
     // Inside a helper you are still in this thread's work: its row stays lit.
     const lit = openIn(props) !== null;
     return (
-      <>
-        <Link
-          className={cn(
-            "group/thread-row flex cursor-pointer items-start gap-2 rounded-lg px-2 py-1 text-sidebar-foreground outline-hidden ring-ring hover:bg-sidebar-row-hover hover:[--row-wash:var(--sidebar-row-hover)] focus-visible:ring-2",
-            lit && "bg-sidebar-row-selected [--row-wash:var(--sidebar-row-selected)]",
-            machine && machine.state !== "online" && "opacity-55",
-          )}
-          data-active={lit}
-          data-thread-row={row.id}
-          onContextMenu={(event) => {
-            // Preventing the default is what lets our own menu through.
-            event.preventDefault();
-            event.stopPropagation();
-            openContextMenu(row, { x: event.clientX, y: event.clientY });
-          }}
-          params={{ environmentId: row.environmentId, threadId: row.id }}
-          ref={link}
-          to="/$environmentId/$threadId"
-        >
-          <WorkingDot className="mt-[7px]" on={facts.working && !facts.asking} />
-          <span className="flex min-w-0 flex-1 flex-col">
-            <span className="flex h-5 min-w-0 items-center gap-1.5">
-              {row.kind === "branch" ? <BranchMark from={row.branchedFrom} /> : null}
-              <RowTitle row={row} />
-              {/* The news under the title counts them already. */}
-              {news ? null : <FamilyCount branches={branches.length} helpers={helpers.length} {...opens} />}
-              <AgentLogos agents={row.agents} />
-              <span className="relative flex h-5 min-w-5 shrink-0 items-center justify-end text-[10px] text-sidebar-muted-foreground/80 tabular-nums">
-                <span className="flex group-hover/thread-row:invisible">
-                  <RowMark facts={facts} lastPromptAt={row.lastPromptAt} />
-                </span>
-                <ArchiveButton onArchive={() => archive(row)} title={row.title} />
+      <Link
+        className={cn(
+          "group/thread-row flex cursor-pointer items-start gap-2 rounded-lg px-2 py-1 text-sidebar-foreground outline-hidden ring-ring hover:bg-sidebar-row-hover hover:[--row-wash:var(--sidebar-row-hover)] focus-visible:ring-2",
+          lit && "bg-sidebar-row-selected [--row-wash:var(--sidebar-row-selected)]",
+          machine && machine.state !== "online" && "opacity-55",
+        )}
+        data-active={lit}
+        data-thread-row={row.id}
+        onContextMenu={(event) => {
+          // Preventing the default is what lets our own menu through.
+          event.preventDefault();
+          event.stopPropagation();
+          openContextMenu(row, { x: event.clientX, y: event.clientY });
+        }}
+        params={{ environmentId: row.environmentId, threadId: row.id }}
+        to="/$environmentId/$threadId"
+      >
+        <WorkingDot className="mt-[7px]" on={facts.working && !facts.asking} />
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="flex h-5 min-w-0 items-center gap-1.5">
+            {row.kind === "branch" ? <BranchMark from={row.branchedFrom} /> : null}
+            <RowTitle row={row} />
+            {/* The news under the title counts them already. */}
+            {news ? null : <FamilyCount helpers={helpers} />}
+            <AgentLogos agents={row.agents} />
+            <span className="relative flex h-5 min-w-5 shrink-0 items-center justify-end text-[10px] text-sidebar-muted-foreground/80 tabular-nums">
+              <span className="flex group-hover/thread-row:invisible">
+                <RowMark facts={facts} lastPromptAt={row.lastPromptAt} />
               </span>
+              <ArchiveButton onArchive={() => archive(row)} title={row.title} />
             </span>
-            <ThreadStatusLine
-              news={news ? <HelperNews failures={failures} helpers={helpers} {...opens} /> : null}
-              helpersBusy={helpersBusy}
-              row={row}
-            />
           </span>
-        </Link>
-        {helpers.length + branches.length > 0 ? (
-          <FamilyPopup
-            activeThreadId={activeThreadId}
-            anchor={link}
-            branches={branches}
-            helpers={helpers}
-            onContextMenu={openContextMenu}
-            onOpenChange={setFamilyOpen}
-            open={familyOpen}
+          <ThreadStatusLine
+            news={news ? <HelperNews failures={failures} helpers={news} /> : null}
+            helpersBusy={helpers.some((helper) => helper.state !== "done" && !isBranch(helper))}
+            row={row}
           />
-        ) : null}
-      </>
+        </span>
+      </Link>
     );
   },
   (left, right) =>

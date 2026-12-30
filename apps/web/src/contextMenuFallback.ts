@@ -129,6 +129,12 @@ function isNodeWithinMenuStack(target: EventTarget | null, menuStack: readonly H
   return false;
 }
 
+/** Whether an event happened in a context menu: a popup it was opened from should stay, not take it for a click outside. */
+export function isInContextMenu(event: Event): boolean {
+  const to = event instanceof FocusEvent ? event.relatedTarget : event.target;
+  return to instanceof Element && to.closest("[data-context-menu]") !== null;
+}
+
 /**
  * Imperative DOM-based context menu for non-Electron environments.
  * Supports nested submenus and resolves with the clicked leaf item id.
@@ -200,6 +206,7 @@ export function showContextMenuFallback<T extends string>(
       menu.style.left = `${preferredLeft}px`;
       menu.style.top = `${preferredTop}px`;
       menu.dataset.level = String(level);
+      menu.dataset.contextMenu = "";
 
       const inner = document.createElement("div");
       inner.className =

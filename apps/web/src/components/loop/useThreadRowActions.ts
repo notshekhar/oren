@@ -52,7 +52,8 @@ function report(title: string, result: { _tag: string }): void {
   reportError(title, squashAtomCommandFailure(result as never));
 }
 
-export function useThreadRowActions(): ThreadRowActions {
+/** `rename` turns the title into a field; by default on the thread's sidebar row. */
+export function useThreadRowActions(rename: (threadId: string) => void = startRenaming): ThreadRowActions {
   const projects = useProjects();
   const { computers } = useComputerScope();
   const { archiveThread, confirmAndDeleteThread } = useThreadActions();
@@ -139,7 +140,7 @@ export function useThreadRowActions(): ThreadRowActions {
             await setPinned(row, clicked.value === "pin");
             return;
           case "rename":
-            startRenaming(row.id);
+            rename(row.id);
             return;
           case "archive":
             archive(row);
@@ -166,7 +167,7 @@ export function useThreadRowActions(): ThreadRowActions {
         }
       })();
     },
-    [archive, computers, confirmAndDeleteThread, copy, cwdByProjectKey, setPinned],
+    [archive, computers, confirmAndDeleteThread, copy, cwdByProjectKey, rename, setPinned],
   );
 
   return { openContextMenu, archive };

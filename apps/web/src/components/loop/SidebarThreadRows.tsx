@@ -12,12 +12,12 @@
  */
 import {
   ArchiveIcon,
-  BotIcon,
   ChevronDownIcon,
   CircleHelpIcon,
   GitBranchIcon,
   WorkflowIcon,
 } from "lucide-react";
+import { SubthreadIcon } from "../icons/SubthreadIcon";
 import { ZedGitBranch } from "../icons/zed";
 import { memo } from "react";
 import { Link } from "@tanstack/react-router";
@@ -73,7 +73,7 @@ export const ThreadStatusDot = memo(function ThreadStatusDot({
 
 /** What made a child thread: an agent handing work off, or you branching. */
 const KIND_LOOK = {
-  subthread: { icon: BotIcon, label: "Subthread — an agent started it" },
+  subthread: { icon: SubthreadIcon, label: "Subthread — an agent started it" },
   branch: { icon: ZedGitBranch, label: "Branch — started from a message" },
   subagent: { icon: WorkflowIcon, label: "Subagent — the parent's agent runs it" },
 } as const;

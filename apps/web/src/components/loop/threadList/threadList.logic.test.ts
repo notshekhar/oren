@@ -1,7 +1,7 @@
 import type { EnvironmentThreadShell } from "@loop/runtime/state/models";
 import { describe, expect, it } from "vitest";
 
-import { helpersOf, helperSummary } from "./helpers.logic";
+import { countLabel, helpersOf, helperSummary } from "./helpers.logic";
 import { buildThreadList, dayGroupOf, sameThreadRow } from "./threadList.logic";
 
 const NOW = new Date(2026, 11, 30, 9, 30);
@@ -95,32 +95,36 @@ describe("the order", () => {
 });
 
 describe("helpers and branches", () => {
-  it("gives a branch a row of its own, and says what it came from", () => {
-    const rows = list([thread("main"), child("fork", "main", { threadKind: "branch", lastPromptAt: at(1, 9) })]);
-    expect(rows.map((group) => group.rows.map((row) => [row.id, row.branchedFrom]))).toEqual([[["main", null]], [["fork", "main"]]]);
-  });
-
-  it("lists a thread's branches on it too, also one made from its helper", () => {
-    const [today] = list([
-      thread("main"),
-      child("scout", "main"),
-      child("fork", "main", { threadKind: "branch", lastPromptAt: at(12, 9) }),
-      child("fork-of-scout", "scout", { threadKind: "branch", lastPromptAt: at(1, 9) }),
-      child("archived", "main", { threadKind: "branch", archivedAt: at(0, 1) }),
-    ]);
-    expect(today!.rows.map((row) => [row.id, row.branches.map(({ id }) => id)])).toEqual([["main", ["fork-of-scout", "fork"]]]);
-  });
-
-  it("puts a helper on its parent's row, also one working in another folder, and a branch's on the branch", () => {
-    const [today] = list([
+  it("puts all that came out of a thread on its row: a branch, a branch's helper, one working in another folder", () => {
+    const [today, ...rest] = list([
       thread("main"),
       child("fork", "main", { threadKind: "branch" }),
       child("scout", "main", { projectId: "/elsewhere" }),
       child("agent", "scout", { threadKind: "subagent" }),
       child("tester", "fork"),
+      child("archived", "main", { threadKind: "branch", archivedAt: at(0, 1) }),
     ]);
-    const helpers = Object.fromEntries(today!.rows.map((row) => [row.id, helpersOf(row).map((helper) => [helper.row.id, helper.depth])]));
-    expect(helpers).toEqual({ main: [["scout", 0], ["agent", 1]], fork: [["tester", 0]] });
+    expect(rest).toEqual([]);
+    const helpers = today!.rows.map((row) => [row.id, helpersOf(row).map((helper) => helper.row.id).toSorted()]);
+    expect(helpers).toEqual([["main", ["agent", "fork", "scout", "tester"]]]);
+    expect(countLabel(helpersOf(today!.rows[0]!))).toBe("3 subthreads, 1 branch");
+  });
+
+  it("goes by when you last wrote in a branch of it too, and not by its subthreads", () => {
+    const old = { lastPromptAt: at(12, 9) };
+    expect(
+      ids([
+        thread("branched", old),
+        child("fork", "branched", { threadKind: "branch", lastPromptAt: at(1, 9) }),
+        thread("handed-off", old),
+        child("scout", "handed-off"),
+      ]),
+    ).toEqual({ yesterday: ["branched"], older: ["handed-off"] });
+  });
+
+  it("says what a pinned branch came from, on the row it then has", () => {
+    const [pinned] = list([thread("main"), child("fork", "main", { threadKind: "branch", pinnedAt: at(0, 1) })]);
+    expect(pinned!.rows.map((row) => [row.id, row.branchedFrom])).toEqual([["fork", "main"]]);
   });
 
   it("never loses a helper: pinned, or without its parent in the list, it is a row", () => {
@@ -137,17 +141,17 @@ describe("helpers and branches", () => {
     ).toEqual({ pinned: ["pinned"], today: ["loop-1", "loop-2", "main", "orphan", "stray"] });
   });
 
-  it("lists what asks first, then what works, each with its own helpers under it", () => {
+  it("lists what asks first, then what works, a helper's own helpers among them", () => {
     const [today] = list(
       [thread("main"), child("done", "main"), child("busy", "main", running), child("lead", "main"), child("asks", "lead", running)],
       { asking: new Set(["asks"]) },
     );
     const helpers = helpersOf(today!.rows[0]!);
     expect(helpers.map((helper) => [helper.row.id, helper.state])).toEqual([
-      ["lead", "done"],
       ["asks", "asking"],
       ["busy", "working"],
       ["done", "done"],
+      ["lead", "done"],
     ]);
     expect(helperSummary(helpers)).toEqual({ state: "asking", label: "1 asks you" });
     expect(helperSummary(helpers.filter((helper) => helper.state === "done"))).toEqual({ state: "done", label: "2 done" });

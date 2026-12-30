@@ -37,6 +37,7 @@ export function ThreadStatusLine({
   row: SidebarThreadRow;
   /** The helpers' news; null when they have nothing to say. */
   news: ReactNode;
+  /** An agent it started is at work, so it will hear from it. */
   helpersBusy: boolean;
 }) {
   const fresh = useLinger(row.state === "working" || row.state === "needs-you", STAYS_MS);

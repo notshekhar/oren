@@ -1,6 +1,7 @@
 import { createPortal } from "react-dom";
 import { FooterProject } from "../chat/FooterProject";
 import { BranchToolbar } from "../BranchToolbar";
+import { FamilyControl } from "../loop/threadFamily/FamilyControl";
 import type { Thread } from "../../types";
 import type { ThreadSource } from "./useThreadSource";
 import type { ComposerHandles } from "./useComposerHandles";
@@ -12,7 +13,7 @@ import type { ThreadCheckout } from "./useThreadCheckout";
 
 /**
  * The footer's left end: the project, then checkout and branch,
- * then background shells (see ChatComposer's onToolbarSlotChange).
+ * then its subthreads (see ChatComposer's onToolbarSlotChange).
  */
 export function ComposerFooterSlots({
   route,
@@ -81,6 +82,7 @@ export function ComposerFooterSlots({
             composerToolbarSlot,
           )
         : null}
+      {createPortal(<FamilyControl environmentId={activeThread.environmentId} threadId={activeThread.id} />, composerToolbarSlot)}
     </>
   );
 }

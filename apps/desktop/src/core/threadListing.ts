@@ -30,13 +30,19 @@ export interface ThreadListing {
 export interface ThreadScope {
   /** A folder other than the caller's, however its path is spelled. */
   readonly cwd?: string;
-  /** Only the caller's own subthreads. */
-  readonly subthreads?: boolean;
+  /** Only subthreads the caller started: which of its family's those are. */
+  readonly startedBy?: (row: SessionRow) => boolean;
 }
 
 /** The threads a list starts from: the active threads in a folder, or `callerId`'s subthreads. */
 export function listableThreads(store: Store, callerId: string, scope: ThreadScope = {}): SessionRow[] {
-  if (scope.subthreads) return store.sessions.children(callerId).filter((child) => child.kind === "subthread");
+  const { startedBy } = scope;
+  if (startedBy) {
+    const caller = store.sessions.get(callerId);
+    // A subthread's own sit beside it, under the same parent.
+    const near = [callerId, ...(caller?.kind === "subthread" && caller.parentId ? [caller.parentId] : [])];
+    return near.flatMap((id) => store.sessions.children(id)).filter((child) => child.kind === "subthread" && startedBy(child));
+  }
   const cwd = scope.cwd ?? store.sessions.get(callerId)?.cwd;
   if (cwd === undefined) return [];
   // oren holds a folder under one spelling; `~/x` and `~/x/` must find the same threads.

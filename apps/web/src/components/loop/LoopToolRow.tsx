@@ -19,7 +19,6 @@
  * split the terminal's own renderer makes.
  */
 import {
-  BotIcon,
   ChevronDownIcon,
   CodeIcon,
   ChevronRightIcon,
@@ -35,6 +34,7 @@ import {
   TerminalIcon,
   WrenchIcon,
 } from "lucide-react";
+import { SubthreadIcon } from "../icons/SubthreadIcon";
 import type { EnvironmentId } from "@loop/contracts";
 import { memo, useState, type KeyboardEvent } from "react";
 
@@ -108,7 +108,7 @@ function ToolIcon({ name, state }: { name: string; state: ToolState }) {
     case "sql":
       return <DatabaseIcon aria-hidden className={className} />;
     case "task":
-      return <BotIcon aria-hidden className={className} />;
+      return <SubthreadIcon aria-hidden className={className} />;
     case "skill":
       return <SparklesIcon aria-hidden className={className} />;
     case "code":
