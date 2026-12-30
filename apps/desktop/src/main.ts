@@ -19,11 +19,10 @@ import { accountEnvironment, findAccount, prepareAccount } from "./agents/accoun
 import { readAntigravityQuota } from "./agents/antigravityQuota.js";
 import { agentEnvironment } from "./agents/environment.js";
 import { AcpRegistry } from "./agents/acpRegistry.js";
-import { keepAgentIcons } from "./agents/agentIcons.js";
 import { adapterLaunch } from "./agents/launch.js";
 import { detectLocalAgents } from "./agents/localAgents.js";
 import { NativePrograms } from "./agents/nativePrograms.js";
-import { agentSpec, ANTIGRAVITY, installedAgents, kindOf } from "./agents/registry.js";
+import { agentSpec, ANTIGRAVITY, kindOf } from "./agents/registry.js";
 import { openInTerminal, writeTerminalScript } from "./agents/terminal.js";
 import { launchEnvFor } from "./core/agentSettings.js";
 import { OrenCore } from "./core/index.js";
@@ -103,11 +102,6 @@ const store = openStore(join(orenHome, "oren.db"));
 const skills = new Skills({ orenHome, settings: store.settings });
 /** Each account's home folder (agents/accountHome.ts). */
 const accountsRoot = join(orenHome, "accounts");
-const keepIcons = () =>
-  keepAgentIcons(
-    store.settings,
-    Object.values(installedAgents(store.settings)).flatMap(({ icon }) => icon ?? []),
-  );
 /** Claude's and Codex's programs, fetched on their first start rather than shipped (agents/nativePrograms.ts). */
 const programs = new NativePrograms({
   root: agentsRoot,
@@ -166,7 +160,6 @@ const core = new OrenCore({
     accountsRoot,
     env: agentEnv,
     programs,
-    keepIcons,
     openTerminal: (launch, title) => openInTerminal(launch, title, agentsRoot),
     writeTerminalScript: (launch, title) => writeTerminalScript(launch, title, agentsRoot),
   },
@@ -318,7 +311,6 @@ app.whenReady().then(() => {
   // Left by earlier runs. Here, where only one oren of this profile gets to, and before any agent starts.
   programs.removeUnused();
   removeDeadSockets(orenHome);
-  void keepIcons();
   void core.miniApps?.removeLeftDrafts();
   void mcpHost.start().catch((error: unknown) => console.error(`[oren mcp] could not start: ${String(error)}`));
   void core.startAutomation().catch((error: unknown) => console.error(`[oren automation] could not start: ${String(error)}`));

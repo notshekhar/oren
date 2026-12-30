@@ -77,3 +77,20 @@ it("draws loop's own mark once oren has reported loop as an agent, which it does
   expect(markup).toContain("<svg");
   expect(markup).not.toContain("LO");
 });
+
+it("draws a registry agent's mark from oren itself, and one newer than this oren from the web", () => {
+  const web = (id: string) => `https://cdn.agentclientprotocol.com/registry/v1/latest/${id}.svg`;
+  rememberAgentPresentations(["antigravity-acp", "made-tomorrow"].map((id) => ({ id, name: id, icon: web(id) })));
+  const draw = (id: string) => renderToStaticMarkup(<ProviderInstanceIcon driverKind={kind(id)} displayName={id} />);
+  // Part of the page, as the Claude mark is: a mask or an image can come up blank.
+  expect(draw("antigravity-acp")).toMatch(/<svg[^>]*><g[^>]*>.*<path/);
+  expect(draw("antigravity-acp")).not.toMatch(/mask|https:|data:/);
+  expect(draw("made-tomorrow")).toContain(web("made-tomorrow"));
+});
+
+it("draws it also before oren core has reported the agent, and for an account of it", () => {
+  rememberAgentPresentations([]);
+  for (const id of ["opencode", "grok-build", "antigravity-acp", "grok-build--work"]) {
+    expect(renderToStaticMarkup(<ProviderInstanceIcon driverKind={kind(id)} displayName={id} />)).toContain("<path");
+  }
+});

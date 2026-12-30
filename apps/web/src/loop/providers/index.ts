@@ -45,6 +45,7 @@ import {
   type CustomProviderShape,
   type LoopProviderPresentation as BasePresentation,
 } from "./presentation.ts";
+import { shippedMark, shippedMarkFor } from "./shippedMarks.ts";
 
 export {
   agentPresentation,
@@ -117,17 +118,14 @@ const SHAPE_ICONS: Record<CustomProviderShape, Icon> = {
 const DECORATED = new Map<string, LoopProviderPresentation>();
 
 /**
- * Presentation for one loop provider id, with its brand mark. Never returns
- * undefined — see `presentation.ts` for the fallbacks.
- */
-/**
- * A registry agent's mark: its SVG from the ACP registry, drawn as a mask so
- * it takes the text colour like the bundled marks do. One component per URL.
+ * The mark at an agent's icon URL: the one oren ships, or for an agent newer
+ * than this oren, the SVG from the web, drawn as a mask so it takes the text
+ * colour like the bundled marks do. One component per URL.
  */
 const URL_ICONS = new Map<string, Icon>();
 
 export function iconFromUrl(url: string): Icon {
-  const cached = URL_ICONS.get(url);
+  const cached = shippedMarkFor(url) ?? URL_ICONS.get(url);
   if (cached) return cached;
   const mask = `url("${url.replace(/"/g, "%22")}") center / contain no-repeat`;
   const UrlIcon: Icon = (props) =>
@@ -148,6 +146,10 @@ export function iconFromUrl(url: string): Icon {
 
 const AGENT_DECORATED = new Map<string, { source: object; decorated: LoopProviderPresentation }>();
 
+/**
+ * Presentation for one loop provider id, with its brand mark. Never returns
+ * undefined — see `presentation.ts` for the fallbacks.
+ */
 export function providerPresentation(loopProviderId: string): LoopProviderPresentation {
   // First: an agent asked about before oren core reported it is cached below as a plain name.
   const agent = agentPresentation(loopProviderId);
@@ -171,7 +173,8 @@ export function providerPresentation(loopProviderId: string): LoopProviderPresen
     const shape = customProviderShape(custom);
     return shape === undefined ? base : { ...base, icon: SHAPE_ICONS[shape] };
   }
-  const icon = base.iconKey === undefined ? undefined : ICONS[base.iconKey];
+  // An agent's mark is known before oren core has reported the agent; an account of one (`<agent>--<account>`) wears it too.
+  const icon = base.iconKey === undefined ? shippedMark(loopProviderId.split("--")[0]!) : ICONS[base.iconKey];
   const decorated = icon === undefined ? base : { ...base, icon };
   DECORATED.set(loopProviderId, decorated);
   return decorated;
