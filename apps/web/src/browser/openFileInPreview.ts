@@ -8,6 +8,7 @@ import {
   type AtomCommandResult,
   mapAtomCommandResult,
 } from "@loop/runtime/state/runtime";
+import { browsableUrl } from "@loop/shared/preview";
 import * as Cause from "effect/Cause";
 import * as Data from "effect/Data";
 import { AsyncResult } from "effect/reactivity";
@@ -55,25 +56,26 @@ export async function openUrlInPreview<E>(input: {
   readonly url: string;
   readonly openPreview: OpenPreviewMutation<E>;
 }): Promise<AtomCommandResult<void, E>> {
+  const url = browsableUrl(input.url);
   const existing = readThreadPreviewState(input.threadRef);
   const reusableTabId = existing.activeTabId;
   if (previewBridge && reusableTabId && existing.sessions[reusableTabId]) {
     await previewBridge.navigate(
       previewRuntimeTabId(input.threadRef, existing.serverEpoch, reusableTabId),
-      input.url,
+      url,
     );
-    rememberPreviewUrl(input.threadRef, input.url);
+    rememberPreviewUrl(input.threadRef, url);
     useRightPanelStore.getState().openBrowser(input.threadRef, reusableTabId);
     return AsyncResult.success(undefined);
   }
 
   const result = await input.openPreview({
     environmentId: input.threadRef.environmentId,
-    input: { threadId: input.threadRef.threadId, url: input.url },
+    input: { threadId: input.threadRef.threadId, url },
   });
   return mapAtomCommandResult(result, (snapshot) => {
     applyPreviewServerSnapshot(input.threadRef, snapshot);
-    rememberPreviewUrl(input.threadRef, input.url);
+    rememberPreviewUrl(input.threadRef, url);
     useRightPanelStore.getState().openBrowser(input.threadRef, snapshot.tabId);
   });
 }
@@ -116,8 +118,8 @@ export function fileUrlFromAbsolutePath(path: string): string | null {
  *
  * A `file://` URL is what the guest can load: relative assets resolve next to
  * the file, reload works, and the address bar shows where the page came from.
- * The panel only exists in the desktop shell, where the file is on this
- * machine, so there is no case left for shipping the bytes through the bridge.
+ * For a thread on another machine, the panel's session reads the file there
+ * (apps/desktop/src/preview/sessions.ts).
  */
 export async function openFileInPreview<PreviewError>(input: {
   readonly threadRef: ScopedThreadRef;

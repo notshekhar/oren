@@ -10,9 +10,9 @@ import { hostOfEnvironment } from "./machineHost";
 import { machineIdOf } from "./machines";
 import type { LoopEvent } from "./transport";
 
-/** Of its own address, so a new version is a new page. */
-export function appVersionUrl({ id, version }: MiniApp): string {
-  return `${appPageUrl(id)}?v=${version}`;
+/** Of its own address, so a new version is a new page. It is served from the machine the app is on. */
+export function appVersionUrl({ id, version }: MiniApp, environmentId: string | null): string {
+  return `${appPageUrl(id, machineIdOf(environmentId))}?v=${version}`;
 }
 
 /** The app a live `app` part carries, or null for every other event. */
@@ -32,6 +32,11 @@ export interface LiveApp {
   /** Starts it, again after it failed. How that went shows on `app`. */
   readonly start: () => void;
   readonly readLog: () => Promise<readonly AppLogLine[]>;
+}
+
+/** Why an app can't be shown. One on another machine may only be out of reach, which its error says. */
+export function missingAppText(name: string, error: string, environmentId: string | null): string {
+  return machineIdOf(environmentId) === null ? `${name} is gone.` : `Couldn't open ${name}: ${error}`;
 }
 
 /** One app, on the machine `environmentId` is on. */

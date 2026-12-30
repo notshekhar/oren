@@ -10,6 +10,7 @@
 import { randomUUID } from "node:crypto";
 import { EventEmitter } from "node:events";
 import { mkdirSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { type OrenCore, type Notification } from "../core/index.js";
@@ -25,8 +26,10 @@ import { MACHINES_PROTOCOL, WORKSPACE_PREFIX, type MachineIdentity } from "./pro
 import { RemoteMachine, type WorkspaceEvent } from "./remoteMachine.js";
 import { MachineServer } from "./server.js";
 import { newsFrom, promptFrom } from "./signInPrompts.js";
+import { bytesOf, type SourceOn } from "./source.js";
 import type { Tailnet } from "./tailnet.js";
 import { ThreadCopies } from "./threadCopies.js";
+import { connectLocalhost } from "./tunnel.js";
 
 /** This oren's id to the others, made once. */
 const ID_KEY = "machines.id";
@@ -146,13 +149,20 @@ export class Machines extends EventEmitter<MachinesEvents> {
     for (const machine of this.#machines.values()) machine.wake();
   }
 
-  /** Bytes of an image or a page on another machine (window/imageProtocol.ts, window/pageProtocol.ts). */
-  async readFile(machineId: string, path: string): Promise<Uint8Array | null> {
-    const answer = (await this.#machine(machineId).call(`${WORKSPACE_PREFIX}fs.readAsset`, { absolutePath: path })) as {
-      data?: { $bytes?: string };
-    } | null;
-    return answer?.data?.$bytes ? Buffer.from(answer.data.$bytes, "base64") : null;
-  }
+  /** What the window shows by address, from this machine (`null`) or another. */
+  readonly source: SourceOn = (machineId) => {
+    if (machineId === null) return { call: (method, params) => this.#options.core.call(method, params), readFile, connect: connectLocalhost };
+    // Looked up at each use: the machine may be removed while something of it is on screen.
+    const call = async (method: string, params: unknown) => this.#machine(machineId).call(method, params);
+    return {
+      call,
+      readFile: async (path) => {
+        const answer = (await call(`${WORKSPACE_PREFIX}fs.readAsset`, { absolutePath: path })) as { data?: unknown } | null;
+        return bytesOf(answer?.data);
+      },
+      connect: async (port) => this.#machine(machineId).connect(port),
+    };
+  };
 
   /** The first answer from the machines online, for things that don't say where they are. */
   async #firstElsewhere(method: string, params: unknown): Promise<unknown> {

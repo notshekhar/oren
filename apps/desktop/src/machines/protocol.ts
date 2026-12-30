@@ -8,6 +8,8 @@ export const MACHINES_PROTOCOL = 1;
 export const MACHINE_PATH = "/oren/machine";
 export const PAIR_PATH = "/oren/pair";
 export const SOCKET_PATH = "/oren/socket";
+/** Followed by a port: a connection to that port of the machine's own localhost (tunnel.ts). */
+export const TUNNEL_PREFIX = "/oren/tunnel/";
 
 /** Proves a loopback request came through oren's own Tailscale process (native/tailnet/proxy.go). */
 export const SECRET_HEADER = "x-oren-tailnet-secret";

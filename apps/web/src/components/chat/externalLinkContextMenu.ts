@@ -22,6 +22,8 @@ const EXTERNAL_LINK_CONTEXT_MENU_ITEMS = [
 
 interface ShowExternalLinkContextMenuOptions {
   readonly href: string;
+  /** False for a page the system's browser can't reach. */
+  readonly canOpenExternal: boolean;
   readonly position: { readonly x: number; readonly y: number };
   readonly showContextMenu: (
     items: readonly ContextMenuItem<ExternalLinkContextMenuAction>[],
@@ -49,6 +51,7 @@ export function resolveExternalWebLinkHost(href: string | undefined): string | n
 
 export async function showExternalLinkContextMenu({
   href,
+  canOpenExternal,
   position,
   showContextMenu,
   openInPreview,
@@ -56,9 +59,12 @@ export async function showExternalLinkContextMenu({
   copyLink,
   reportFailure,
 }: ShowExternalLinkContextMenuOptions): Promise<void> {
+  const items = EXTERNAL_LINK_CONTEXT_MENU_ITEMS.filter(
+    ({ id }) => canOpenExternal || id !== "open-external",
+  );
   let action: ExternalLinkContextMenuAction | null;
   try {
-    action = await showContextMenu(EXTERNAL_LINK_CONTEXT_MENU_ITEMS, position);
+    action = await showContextMenu(items, position);
   } catch (cause) {
     reportFailure("show-link-context-menu", cause);
     return;

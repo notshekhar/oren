@@ -9,7 +9,7 @@
 import type { WebContents } from "electron";
 
 /**
- * One session for every preview tab, separate from the app's own.
+ * The session of every tab on this computer (sessions.ts has the other machines'), separate from the app's own.
  *
  * `persist:` so a login survives a restart — a preview pointed at a staging
  * site should not ask for a password every launch — and separate so clearing

@@ -9,8 +9,9 @@
  * whose host says which machine has the file: `local`, or another one's id.
  */
 import { protocol, type CustomScheme } from "electron";
-import { readFile } from "node:fs/promises";
 import { extname, isAbsolute } from "node:path";
+
+import type { SourceOn } from "../machines/source.js";
 
 export const IMAGE_SCHEME = "oren-image";
 
@@ -31,19 +32,16 @@ const IMAGE_TYPES: Readonly<Record<string, string>> = {
 
 const THIS_MACHINE = "local";
 
-/** Bytes of a file on another machine: a thread there shows that machine's images and pages. */
-export type ReadElsewhere = (machineId: string, path: string) => Promise<Uint8Array | null>;
-
 /** Call once the app is ready. */
-export function handleImageScheme(readElsewhere: ReadElsewhere): void {
-  protocol.handle(IMAGE_SCHEME, (request) => serveImage(request, readElsewhere));
+export function handleImageScheme(sourceOn: SourceOn): void {
+  protocol.handle(IMAGE_SCHEME, (request) => serveImage(request, sourceOn));
 }
 
-async function serveImage(request: Request, readElsewhere: ReadElsewhere): Promise<Response> {
+async function serveImage(request: Request, sourceOn: SourceOn): Promise<Response> {
   const { host, pathname } = new URL(request.url);
   const path = decodeURIComponent(pathname);
   const type = IMAGE_TYPES[extname(path).toLowerCase()];
   if (!type || !isAbsolute(path)) return new Response(null, { status: 404 });
-  const bytes = await (host === THIS_MACHINE ? readFile(path) : readElsewhere(host, path)).catch(() => null);
+  const bytes = await sourceOn(host === THIS_MACHINE ? null : host).readFile(path).catch(() => null);
   return bytes ? new Response(new Uint8Array(bytes), { headers: { "content-type": type } }) : new Response(null, { status: 404 });
 }

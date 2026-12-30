@@ -10,6 +10,7 @@ function createHarness(selection: "open-in-preview" | "open-external" | "copy-li
   const reportFailure = vi.fn();
 
   return {
+    canOpenExternal: true,
     showContextMenu,
     openInPreview,
     openExternal,
@@ -39,6 +40,17 @@ describe("external chat link context menu", () => {
     expect(harness.openInPreview).not.toHaveBeenCalled();
     expect(harness.openExternal).not.toHaveBeenCalled();
     expect(harness.copyLink).not.toHaveBeenCalled();
+  });
+
+  it("leaves out the system browser for a page it can't reach", async () => {
+    const harness = { ...createHarness(null), canOpenExternal: false };
+    await showExternalLinkContextMenu({
+      href: "http://localhost:3000/",
+      position: { x: 1, y: 2 },
+      ...harness,
+    });
+    const [items] = harness.showContextMenu.mock.calls[0]!;
+    expect((items as { id: string }[]).map(({ id }) => id)).toEqual(["open-in-preview", "copy-link"]);
   });
 
   it("copies the exact destination without opening it", async () => {

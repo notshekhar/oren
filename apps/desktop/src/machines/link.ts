@@ -3,12 +3,14 @@
  * goes away, and dials again until told to stop.
  */
 import { EventEmitter } from "node:events";
+import type { Duplex } from "node:stream";
 
 import WebSocket from "ws";
 
 import { endWhenSilent } from "./heartbeat.js";
-import { encodeFrame, MACHINES_PROTOCOL, PROTOCOL_HEADER, SOCKET_PATH, type AnswerFrame, type EventFrame } from "./protocol.js";
+import { encodeFrame, MACHINES_PROTOCOL, PROTOCOL_HEADER, SOCKET_PATH, TUNNEL_PREFIX, type AnswerFrame, type EventFrame } from "./protocol.js";
 import type { TailnetRoute } from "./tailnet.js";
+import { tunnelOver } from "./tunnel.js";
 
 /**
  * `refused`: the other machine removed this one, until the two pair again.
@@ -51,6 +53,7 @@ interface LinkEvents {
 export class MachineLink extends EventEmitter<LinkEvents> {
   readonly #options: LinkOptions;
   readonly #waiting = new Map<number, Waiting>();
+  readonly #tunnels = new Set<Duplex>();
   #socket: WebSocket | null = null;
   #state: LinkState = "offline";
   #nextId = 1;
@@ -123,6 +126,19 @@ export class MachineLink extends EventEmitter<LinkEvents> {
     });
   }
 
+  /** A connection to a port of that machine's own localhost. It ends when this link does. */
+  async tunnel(port: number): Promise<Duplex> {
+    if (this.#state !== "online") throw new LinkDownError("not connected");
+    const tunnel = await tunnelOver(this.#socketTo(`${TUNNEL_PREFIX}${port}`, this.#options.route()), port);
+    if (this.#stopped || !this.#socket) {
+      tunnel.destroy();
+      throw new LinkDownError("the connection was lost");
+    }
+    this.#tunnels.add(tunnel);
+    tunnel.once("close", () => this.#tunnels.delete(tunnel));
+    return tunnel;
+  }
+
   get #retryMinMs(): number {
     return this.#options.retryMinMs ?? RETRY_MIN_MS;
   }
@@ -139,10 +155,7 @@ export class MachineLink extends EventEmitter<LinkEvents> {
       return;
     }
     // Retries go on under "offline": switching to "connecting" for each would flicker.
-    const socket = new WebSocket(`${route.baseUrl.replace(/^http/, "ws")}${SOCKET_PATH}`, {
-      headers: { ...route.headers, authorization: `Bearer ${this.#options.token}`, [PROTOCOL_HEADER]: String(MACHINES_PROTOCOL) },
-      handshakeTimeout: HANDSHAKE_MS,
-    });
+    const socket = this.#socketTo(SOCKET_PATH, route);
     this.#socket = socket;
     socket.on("open", () => this.#opened(socket));
     socket.on("message", (data) => this.#receive(String(data)));
@@ -155,6 +168,13 @@ export class MachineLink extends EventEmitter<LinkEvents> {
     socket.on("error", () => undefined);
     socket.on("close", () => {
       if (this.#socket === socket) this.#closed();
+    });
+  }
+
+  #socketTo(path: string, route: TailnetRoute): WebSocket {
+    return new WebSocket(`${route.baseUrl.replace(/^http/, "ws")}${path}`, {
+      headers: { ...route.headers, authorization: `Bearer ${this.#options.token}`, [PROTOCOL_HEADER]: String(MACHINES_PROTOCOL) },
+      handshakeTimeout: HANDSHAKE_MS,
     });
   }
 
@@ -176,6 +196,7 @@ export class MachineLink extends EventEmitter<LinkEvents> {
     this.#socket = null;
     for (const { reject } of this.#waiting.values()) reject(new LinkDownError("the connection was lost"));
     this.#waiting.clear();
+    for (const tunnel of this.#tunnels) tunnel.destroy();
     this.#set(this.#stopped ? "offline" : this.#ending);
     if (this.#stopped) return;
     this.#retry = setTimeout(() => this.#dial(), this.#retryMs);

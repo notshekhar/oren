@@ -9,7 +9,7 @@ import { use } from "react";
 import { useTheme } from "~/hooks/useTheme";
 import { cn } from "~/lib/utils";
 import { selectThreadRightPanelState, useRightPanelStore } from "~/rightPanelStore";
-import { appPictureUrl, useMiniApp } from "../../loop/miniApps";
+import { appPictureUrl, missingAppText, useMiniApp } from "../../loop/miniApps";
 import { ArtifactThreadContext } from "../loop/ArtifactCard";
 import { AppIcon, appTint } from "./AppIcon";
 import type { SavedApp } from "./appToolCall";
@@ -53,7 +53,7 @@ export function AppCard({ saved }: { readonly saved: SavedApp }) {
     return panel.isOpen && panel.activeSurfaceId === `app:${saved.id}`;
   });
 
-  if (error) return <p className="py-0.5 text-[12.5px] text-muted-foreground">This app is gone.</p>;
+  if (error) return <p className="py-0.5 text-[12.5px] text-muted-foreground">{missingAppText("This app", error, environmentId)}</p>;
   if (!app) return <div className={cn(CARD_CLASS, "animate-pulse bg-muted/25")} />;
 
   const open = () => threadRef && useRightPanelStore.getState().openApp(threadRef, app);

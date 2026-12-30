@@ -339,7 +339,7 @@ contextBridge.exposeInMainWorld("loop", {
    * checker through upstream desktop methods this shell has never had.
    */
   preview: {
-    getPreviewConfig: () => ipcRenderer.invoke("loop:preview.config"),
+    getPreviewConfig: (environmentId: string) => ipcRenderer.invoke("loop:preview.config", environmentId),
     createTab: (tabId: string) => ipcRenderer.invoke("loop:preview.createTab", { tabId }),
     closeTab: (tabId: string) => ipcRenderer.invoke("loop:preview.closeTab", { tabId }),
     registerWebview: (tabId: string, webContentsId: number) =>

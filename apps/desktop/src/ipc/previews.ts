@@ -38,7 +38,7 @@ const TAB_QUERIES = {
 export function connectPreviews(previews: PreviewManager, forward: Forward): void {
   previews.on("state", (state) => forward("loop:preview.state", state));
   previews.on("frame", (frame) => forward("loop:preview.frame", frame));
-  ipcMain.handle("loop:preview.config", () => previews.getPreviewConfig());
+  ipcMain.handle("loop:preview.config", (_event, environmentId: string) => previews.getPreviewConfig(environmentId));
   ipcMain.handle("loop:preview.states", () => previews.states());
   handleTabCalls(previews);
   handleNavigationCalls(previews);

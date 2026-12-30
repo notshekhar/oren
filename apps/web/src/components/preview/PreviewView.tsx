@@ -2,6 +2,7 @@
 
 import { scopedThreadKey } from "@loop/runtime/environment";
 import type { ScopedThreadRef } from "@loop/contracts";
+import { opensOnlyInPanel } from "~/browser/machineLocalhost";
 import { previewBridge } from "./previewBridge";
 import { PreviewChromeRow } from "./PreviewChromeRow";
 import { PreviewMoreMenu } from "./PreviewMoreMenu";
@@ -69,7 +70,11 @@ export function PreviewView({ threadRef, tabId: requestedTabId, configuredUrls, 
         onForward={navigation.handleForward}
         onRefresh={navigation.handleRefresh}
         onSubmit={(next) => void navigation.handleSubmitUrl(next)}
-        onOpenInBrowser={tabId ? navigation.handleOpenInBrowser : undefined}
+        onOpenInBrowser={
+          tabId && !opensOnlyInPanel(threadRef.environmentId, url)
+            ? navigation.handleOpenInBrowser
+            : undefined
+        }
         onCapture={previewBridge && tabId ? handleCapture : undefined}
         captureDisabled={!desktopOverlay || isUnreachable}
         recording={recording}

@@ -27,6 +27,11 @@ describe("normalizePreviewUrl", () => {
     expect(normalizePreviewUrl("http://example.com/path?q=1")).toBe("http://example.com/path?q=1");
   });
 
+  it("opens a server that listens everywhere as localhost", () => {
+    expect(normalizePreviewUrl("0.0.0.0:3000/app")).toBe("http://localhost:3000/app");
+    expect(normalizePreviewUrl("http://0.0.0.0.example.com/")).toBe("http://0.0.0.0.example.com/");
+  });
+
   it("rejects empty input", () => {
     try {
       normalizePreviewUrl("   ");

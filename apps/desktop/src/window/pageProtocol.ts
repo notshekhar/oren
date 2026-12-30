@@ -8,10 +8,9 @@
 import { PAGE_FILE, PAGE_SCHEME, PAGE_THIS_MACHINE } from "@oren/genui/page";
 import { protocol, type CustomScheme } from "electron";
 import { randomUUID } from "node:crypto";
-import { readFile } from "node:fs/promises";
 
 import { PAGE_POLICY, pageDocument } from "../pages/pageDocument.js";
-import type { ReadElsewhere } from "./imageProtocol.js";
+import type { SourceOn } from "../machines/source.js";
 
 /** Registered with the renderer's scheme: Electron takes all privileged schemes in one call. */
 export const PAGE_SCHEME_PRIVILEGES: CustomScheme = {
@@ -33,10 +32,10 @@ export function servePreview(html: string): { readonly url: string; readonly rel
 }
 
 /** Call once the app is ready. */
-export function handlePageScheme(readElsewhere: ReadElsewhere): void {
+export function handlePageScheme(sourceOn: SourceOn): void {
   protocol.handle(PAGE_SCHEME, async (request) => {
     const { host, pathname } = new URL(request.url);
-    const html = await readServed(host, decodeURIComponent(pathname), readElsewhere).catch(() => null);
+    const html = await readServed(host, decodeURIComponent(pathname), sourceOn).catch(() => null);
     if (html === null) return new Response(null, { status: 404 });
     return new Response(pageDocument(html), {
       headers: { "content-type": "text/html; charset=utf-8", "content-security-policy": PAGE_POLICY },
@@ -44,10 +43,9 @@ export function handlePageScheme(readElsewhere: ReadElsewhere): void {
   });
 }
 
-async function readServed(host: string, path: string, readElsewhere: ReadElsewhere): Promise<string | null> {
+async function readServed(host: string, path: string, sourceOn: SourceOn): Promise<string | null> {
   if (host === PREVIEW_HOST) return previews.get(path) ?? null;
   if (!PAGE_FILE.test(path)) return null;
-  if (host === PAGE_THIS_MACHINE) return readFile(path, "utf8");
-  const bytes = await readElsewhere(host, path);
+  const bytes = await sourceOn(host === PAGE_THIS_MACHINE ? null : host).readFile(path);
   return bytes ? Buffer.from(bytes).toString("utf8") : null;
 }

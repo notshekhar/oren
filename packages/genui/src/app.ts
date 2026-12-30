@@ -12,8 +12,15 @@ export const APP_SCHEME = "oren-app";
 /** Where the page sends its actions, on its own origin. */
 export const APP_CALL_PATH = "/.oren/call";
 
-export function appPageUrl(id: string): string {
-    return `${APP_SCHEME}://${id}/`;
+/** `machineId`: the other machine the app is on; null for this one. Both ids are UUIDs, so neither has a dot. */
+export function appPageUrl(id: string, machineId: string | null = null): string {
+    return `${APP_SCHEME}://${machineId === null ? id : `${id}.${machineId}`}/`;
+}
+
+/** Which app an address is, and on which machine: the other way round from `appPageUrl`. */
+export function appOfHost(host: string): { readonly id: string; readonly machineId: string | null } {
+    const [id = "", machineId = null] = host.split(".");
+    return { id, machineId };
 }
 
 /** The icons an agent picks from; the renderer draws each (components/apps/AppIcon.tsx). */

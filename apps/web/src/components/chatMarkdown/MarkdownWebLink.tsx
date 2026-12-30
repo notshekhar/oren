@@ -8,6 +8,7 @@ import {
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { readLocalApi } from "../../localApi";
 import { writeTextToClipboard } from "../../hooks/useCopyToClipboard";
+import { opensOnlyInPanel } from "../../browser/machineLocalhost";
 import { isPreviewSupportedInRuntime } from "../../previewStateStore";
 import { MarkdownExternalLinkContent } from "./ExternalLinkContent";
 import { reportMarkdownActionFailure } from "./actionFailure";
@@ -17,6 +18,7 @@ import type { MarkdownLinkActions } from "./useMarkdownLinkActions";
 function showWebLinkMenu(
   event: ReactMouseEvent<HTMLAnchorElement>,
   href: string,
+  threadRef: ScopedThreadRef,
   openExternalLinkInPreview: MarkdownLinkActions["openExternalLinkInPreview"],
 ) {
   event.preventDefault();
@@ -25,6 +27,7 @@ function showWebLinkMenu(
   if (!api) return;
   void showExternalLinkContextMenu({
     href,
+    canOpenExternal: !opensOnlyInPanel(threadRef.environmentId, href),
     position: { x: event.clientX, y: event.clientY },
     showContextMenu: (items, position) => api.contextMenu.show(items, position),
     openInPreview: async (target) => {
@@ -67,7 +70,7 @@ export function MarkdownWebLink({
   const faviconHost = resolveExternalWebLinkHost(href);
   const isSameDocumentLink = href?.startsWith("#") ?? false;
   const onClick = anchorProps.onClick;
-  const canOpenInPreview = Boolean(threadRef) && isPreviewSupportedInRuntime();
+  const canOpenInPreview = isPreviewSupportedInRuntime();
   const link = (
     <a
       {...anchorProps}
@@ -83,8 +86,8 @@ export function MarkdownWebLink({
         if (href) followWebLink(event, href);
       }}
       onContextMenu={(event) => {
-        if (!canOpenInPreview || !href || !faviconHost) return;
-        showWebLinkMenu(event, href, openExternalLinkInPreview);
+        if (!canOpenInPreview || !threadRef || !href || !faviconHost) return;
+        showWebLinkMenu(event, href, threadRef, openExternalLinkInPreview);
       }}
     >
       {faviconHost ? (

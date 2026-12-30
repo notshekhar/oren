@@ -8,6 +8,7 @@
  * are what is listed and read, and the rest is refused.
  */
 import { EventEmitter } from "node:events";
+import type { Duplex } from "node:stream";
 
 import type { Notification } from "../core/index.js";
 import type { SessionStatus } from "../automation/threads.js";
@@ -17,6 +18,7 @@ import { LinkDownError, type LinkState, type MachineLink } from "./link.js";
 import { sendFiles } from "./fileTransfer.js";
 import { MACHINE_METHODS, type EventFrame, type SyncAnswer } from "./protocol.js";
 import type { ThreadCopies } from "./threadCopies.js";
+import { NothingListensError, NoTunnelsError } from "./tunnel.js";
 
 /** Lists of threads: the copied ones while the machine is offline. */
 const LISTS = new Set(["session.list", "session.projects", "session.get"]);
@@ -165,6 +167,17 @@ export class RemoteMachine extends EventEmitter<MachineEvents> {
       return await sendFiles(paths, this.name, (chunk) => this.#link.call(MACHINE_METHODS.receiveFile, chunk));
     } catch (error) {
       throw error instanceof LinkDownError ? this.#offline() : error;
+    }
+  }
+
+  /** Connects to a port of that machine's own localhost. */
+  async connect(port: number): Promise<Duplex> {
+    try {
+      return await this.#link.tunnel(port);
+    } catch (error) {
+      if (error instanceof NothingListensError) throw new Error(`${error.message} on ${this.name}`);
+      if (error instanceof NoTunnelsError) throw new Error(`Update oren on ${this.name} to open its localhost here`);
+      throw this.#offline();
     }
   }
 

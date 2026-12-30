@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { FakeAgent, type Script } from "../core/testing.js";
-import { OrenCore, type Notification } from "../core/index.js";
+import { OrenCore, type Notification, type OrenCoreOptions } from "../core/index.js";
 import { openStore } from "../store/index.js";
 import { Machines, type WorkspaceHost } from "./index.js";
 import { SECRET_HEADER } from "./protocol.js";
@@ -89,7 +89,7 @@ export interface TestMachine {
   stop(): Promise<void>;
 }
 
-export function testMachine(network: FakeNetwork, name: string, script: Script, dir = mkdtempSync(join(tmpdir(), `oren-${name}-`))): TestMachine {
+export function testMachine(network: FakeNetwork, name: string, script: Script, dir = mkdtempSync(join(tmpdir(), `oren-${name}-`)), miniApps?: OrenCoreOptions["miniApps"]): TestMachine {
   const store = openStore(join(dir, "oren.db"));
   const agents: FakeAgent[] = [];
   const core = new OrenCore({
@@ -99,6 +99,7 @@ export function testMachine(network: FakeNetwork, name: string, script: Script, 
     attachmentsRoot: join(dir, "attachments"),
     downloadsDir: join(dir, "downloads"),
     log: () => {},
+    ...(miniApps ? { miniApps } : {}),
     connect: async (_agentId, events) => {
       const agent = new FakeAgent(events, script);
       agents.push(agent);

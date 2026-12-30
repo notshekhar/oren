@@ -9,8 +9,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
-import type { MiniApp } from "@oren/genui/app";
+import { APP_CALL_PATH, appPageUrl, type MiniApp } from "@oren/genui/app";
 
+import { replyScript } from "../core/testing.js";
+import { miniAppHandlers } from "../core/handlers/miniApps.js";
+import type { SourceOn } from "../machines/source.js";
+import { connectLocalhost } from "../machines/tunnel.js";
+import { FakeNetwork, pairMachines, testMachine, until } from "../machines/testing.js";
 import { McpSession } from "../mcp/protocol.js";
 import { miniAppTools } from "../mcp/tools/miniApps.js";
 import { openStore } from "../store/index.js";
@@ -76,6 +81,11 @@ async function make(apps: MiniApps, server = SERVER, tries: { action: string; in
   return outcome.app;
 }
 
+/** This machine's core, with nothing in it but the apps. */
+const only = (apps: MiniApps): SourceOn => {
+  const handlers = miniAppHandlers(apps);
+  return () => ({ call: async (method, params) => handlers[method]!(params as Record<string, unknown>), readFile: async () => null, connect: connectLocalhost });
+};
 const ask = async (apps: MiniApps, id: string, action: string, input: unknown = {}) => JSON.parse(await apps.call(id, action, JSON.stringify(input))) as unknown;
 const isAlive = (pid: number) => {
   try {
@@ -91,6 +101,53 @@ const workers = () =>
 const allWorkersEnd = async () => {
   while (workers().length > 0) await Bun.sleep(50);
 };
+
+describe.skipIf(!electron)("an app on another machine", () => {
+  async function twoMachines() {
+    const network = new FakeNetwork();
+    const root = mkdtempSync(join(tmpdir(), "oren-apps-"));
+    const studio = testMachine(network, "studio", replyScript, undefined, { root, runtime: { worker: join(bundle, "worker.cjs"), execPath: electron! }, preview: drawn() });
+    const laptop = testMachine(network, "laptop", replyScript);
+    studio.tailnet.start();
+    laptop.tailnet.start();
+    await studio.machines.call("machines.setSharing", { on: true });
+    const machineId = await pairMachines(laptop, studio, "studio");
+    const apps = studio.core.miniApps!;
+    const { sessionId } = (await studio.core.call("session.create", { provider: "claude-code", model: "claude-code/default" })) as { sessionId: string };
+    const files = { ...text({ "server.ts": SERVER, "page/index.html": PAGE }), "page/dot.png": Buffer.from([0, 255, 128]) };
+    const { app } = await apps.save({ sessionId, face: { name: "Sips" }, files, tries: [] });
+    const request = (path: string, init?: RequestInit) => answerAppRequest(laptop.machines.source, new Request(new URL(path, appPageUrl(app!.id, machineId)), init));
+    const stop = async () => {
+      await laptop.stop();
+      await studio.stop();
+      for (const dir of [root, laptop.dir, studio.dir]) rmSync(dir, { recursive: true, force: true });
+    };
+    return { apps, app: app!, request, studio, stop };
+  }
+
+  test("shows its page here and does its actions there", async () => {
+    const { apps, app, request, stop } = await twoMachines();
+    expect(await (await request("/")).text()).toContain("<h1>Drinks</h1>");
+    expect(new Uint8Array(await (await request("/dot.png")).arrayBuffer())).toEqual(new Uint8Array([0, 255, 128]));
+    expect((await request("/none.js")).status).toBe(404);
+    const post = async (action: string, input: unknown = {}) =>
+      (await (await request(APP_CALL_PATH, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action, input }) })).json()) as unknown;
+    expect(await post("add", { kind: "water" })).toEqual({ value: null });
+    expect(await post("all")).toEqual({ value: ["water"] });
+    expect(await post("addThenFail")).toEqual({ error: expect.stringContaining("changed my mind") });
+    expect(await ask(apps, app.id, "all")).toEqual(["water"]);
+    await stop();
+  });
+
+  test("says why there is no page: that machine is away, or its oren is too old", async () => {
+    const { request, studio, stop } = await twoMachines();
+    await studio.machines.call("machines.setSharing", { on: false });
+    await until(async () => (await (await request("/")).text()).includes("studio is offline"));
+    await stop();
+    const old: SourceOn = () => ({ call: () => Promise.reject(new Error("Method not found: app.page")), readFile: async () => null, connect: connectLocalhost });
+    expect(await (await answerAppRequest(old, new Request("oren-app://app.studio/"))).text()).toContain("Update oren on the computer");
+  });
+});
 
 describe.skipIf(!electron)("a mini app", () => {
   test("keeps its data when oren starts again", async () => {
@@ -256,19 +313,19 @@ describe.skipIf(!electron)("an app's address", () => {
     const { apps } = setup();
     const { id } = await make(apps);
     const url = `oren-app://${id}`;
-    const page = await answerAppRequest(apps, new Request(`${url}/`));
+    const page = await answerAppRequest(only(apps), new Request(`${url}/`));
     expect(await page.text()).toContain("<h1>Drinks</h1>");
     expect(page.headers.get("content-security-policy")).toContain("connect-src 'self'");
     const post = async (type: string, body: unknown) => {
-      const response = await answerAppRequest(apps, new Request(`${url}/.oren/call`, { method: "POST", headers: { "content-type": type }, body: JSON.stringify(body) }));
+      const response = await answerAppRequest(only(apps), new Request(`${url}/.oren/call`, { method: "POST", headers: { "content-type": type }, body: JSON.stringify(body) }));
       return (await response.json()) as unknown;
     };
     expect(await post("application/json", { action: "add", input: { kind: "water" } })).toEqual({ value: null });
     // What another page's request is turned into on its way.
     expect(await post("text/plain;charset=UTF-8", { action: "add", input: { kind: "water" } })).toEqual({ error: "Only the app's own page can use its actions." });
     expect(await post("application/json", { action: "all", input: {} })).toEqual({ value: ["water"] });
-    expect((await answerAppRequest(apps, new Request(`${url}/../data/app.db`))).status).toBe(404);
-    expect((await answerAppRequest(apps, new Request("oren-app://nobody/"))).status).toBe(404);
+    expect((await answerAppRequest(only(apps), new Request(`${url}/../data/app.db`))).status).toBe(404);
+    expect((await answerAppRequest(only(apps), new Request("oren-app://nobody/"))).status).toBe(404);
   });
 });
 

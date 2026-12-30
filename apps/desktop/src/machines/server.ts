@@ -11,7 +11,6 @@ import { timingSafeEqual } from "node:crypto";
 import { once } from "node:events";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
-import type { Duplex } from "node:stream";
 
 import { WebSocketServer, type WebSocket } from "ws";
 
@@ -39,6 +38,7 @@ import {
   type RequestFrame,
   type SyncAnswer,
 } from "./protocol.js";
+import { refuseUpgrade, tunnelPort, Tunnels } from "./tunnel.js";
 
 /** A pairing request is a code and a name. */
 const PAIR_MAX_BYTES = 4 * 1024;
@@ -88,6 +88,7 @@ export class MachineServer {
     maxPayload: FRAME_MAX_BYTES,
     perMessageDeflate: { threshold: COMPRESS_FROM_BYTES },
   });
+  readonly #tunnels = new Tunnels();
   #server: Server | null = null;
 
   constructor(options: MachineServerOptions) {
@@ -100,9 +101,15 @@ export class MachineServer {
     server.on("upgrade", (request, socket, head) => {
       // Not 401: that tells a paired machine it was removed.
       if (!this.#fromTailnet(request)) return refuseUpgrade(socket, "403 Forbidden");
-      const device = new URL(request.url ?? "/", "http://oren").pathname === SOCKET_PATH ? this.#deviceOf(request) : undefined;
+      const { pathname } = new URL(request.url ?? "/", "http://oren");
+      const port = tunnelPort(pathname);
+      const device = pathname === SOCKET_PATH || port !== null ? this.#deviceOf(request) : undefined;
       if (!device) return refuseUpgrade(socket, "401 Unauthorized");
       if (request.headers[PROTOCOL_HEADER] !== String(MACHINES_PROTOCOL)) return refuseUpgrade(socket, "426 Upgrade Required");
+      if (port !== null) {
+        const isConnected = () => this.connected(device.id);
+        return void this.#tunnels.accept({ request, socket, head, port, deviceId: device.id, isConnected });
+      }
       this.#sockets.handleUpgrade(request, socket, head, (ws) => this.#accept(ws, device));
     });
     await new Promise<void>((resolve, reject) => {
@@ -210,6 +217,7 @@ export class MachineServer {
     socket.on("error", () => socket.terminate());
     socket.on("close", () => {
       this.#connections.delete(connection);
+      if (!this.connected(device.id)) this.#tunnels.drop(device.id);
       this.#options.changed();
     });
     this.#options.changed();
@@ -275,10 +283,6 @@ export class MachineServer {
     for (const [id, copied] of Object.entries(threads)) await visit(id, copied);
     return { changed, gone, running };
   }
-}
-
-function refuseUpgrade(socket: Duplex, status: string): void {
-  socket.end(`HTTP/1.1 ${status}\r\nConnection: close\r\n\r\n`);
 }
 
 async function readPairRequest(request: IncomingMessage): Promise<PairRequest | null> {

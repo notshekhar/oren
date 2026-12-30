@@ -9,6 +9,8 @@ export const PREVIEW_ERROR_CODE_MESSAGES: Readonly<Record<string, string>> = Obj
   ERR_NAME_NOT_RESOLVED: "DNS address could not be found",
   ERR_NAME_RESOLUTION_FAILED: "DNS address could not be found",
   ERR_CONNECTION_REFUSED: "Connection refused",
+  // Only localhost on another machine goes through a tunnel.
+  ERR_TUNNEL_CONNECTION_FAILED: "Nothing answers there, or that machine is offline",
   ERR_CONNECTION_RESET: "Connection was reset",
   ERR_CONNECTION_CLOSED: "Connection was closed",
   ERR_CONNECTION_TIMED_OUT: "Connection timed out",

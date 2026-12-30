@@ -13,7 +13,7 @@
  * panel enabled its Browser tab, accepted a URL, recorded the tab server-side —
  * and never created a single webview. Typing chess.com did nothing, silently.
  */
-import { session, webContents as electronWebContents, type WebContents } from "electron";
+import { webContents as electronWebContents, type WebContents } from "electron";
 import { EventEmitter } from "node:events";
 
 import type { PreviewAnnotationPayload } from "../previewPicker";
@@ -21,10 +21,10 @@ import { PreviewArtifacts } from "./artifacts";
 import { applyColorScheme, startScreencast, stopScreencast } from "./devtoolsProtocol";
 import { cancelPickElement, pickElement } from "./elementPick";
 import { bindNavigationListeners } from "./navigationListeners";
+import type { PreviewSessions } from "./sessions";
 import {
   alive,
   nowIso,
-  PREVIEW_PARTITION,
   type PreviewArtifact,
   type PreviewColorScheme,
   type PreviewTabState,
@@ -69,16 +69,23 @@ function newTab(tabId: string): Tab {
 export class PreviewManager extends EventEmitter {
   readonly #tabs = new Map<string, Tab>();
   readonly #artifacts = new PreviewArtifacts();
+  readonly #sessions: PreviewSessions;
+
+  constructor(sessions: PreviewSessions) {
+    super();
+    this.#sessions = sessions;
+  }
 
   /**
-   * Everything the renderer needs to mount a webview, in one call.
+   * Everything the renderer needs to mount a webview for an environment (this
+   * computer, or another machine), in one call.
    *
    * `preloadUrl: null` is a real answer, not a stub: it is how the renderer is
    * told there is no element picker in this build.
    */
-  getPreviewConfig(): PreviewWebviewConfig {
+  async getPreviewConfig(environmentId: string): Promise<PreviewWebviewConfig> {
     return {
-      partition: PREVIEW_PARTITION,
+      partition: await this.#sessions.partitionFor(environmentId),
       webPreferences: WEBVIEW_PREFERENCES,
       preloadUrl: null,
     };
@@ -219,11 +226,11 @@ export class PreviewManager extends EventEmitter {
   }
 
   async clearCookies(): Promise<void> {
-    await session.fromPartition(PREVIEW_PARTITION).clearStorageData();
+    await Promise.all((await this.#sessions.all()).map((each) => each.clearStorageData()));
   }
 
   async clearCache(): Promise<void> {
-    await session.fromPartition(PREVIEW_PARTITION).clearCache();
+    await Promise.all((await this.#sessions.all()).map((each) => each.clearCache()));
   }
 
   async captureScreenshot(tabId: string): Promise<PreviewArtifact> {
@@ -263,6 +270,7 @@ export class PreviewManager extends EventEmitter {
 
   disposeAll(): void {
     for (const tabId of [...this.#tabs.keys()]) this.closeTab(tabId);
+    this.#sessions.close();
   }
 
   #create(tabId: string): Tab {

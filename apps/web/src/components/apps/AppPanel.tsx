@@ -6,8 +6,7 @@ import { use, useEffect, useState } from "react";
 
 import { cn } from "~/lib/utils";
 import { type RightPanelSurface, useRightPanelStore } from "~/rightPanelStore";
-import { machineIdOf } from "../../loop/machines";
-import { appVersionUrl, type LiveApp, useMiniApp } from "../../loop/miniApps";
+import { appVersionUrl, type LiveApp, missingAppText, useMiniApp } from "../../loop/miniApps";
 import { GenUiSubmitContext } from "../chat/genui/genuiContext";
 import { useOpenLink } from "../loop/page/useOpenLink";
 import { Button } from "../ui/button";
@@ -55,7 +54,7 @@ function LivePage({ app, threadRef }: { readonly app: MiniApp; readonly threadRe
   return (
     <div className="relative min-h-0 flex-1 overflow-hidden">
       <div className={cn("absolute inset-0 transition-[opacity,scale] duration-300 ease-out motion-reduce:transition-none", !isDrawn && "scale-[0.97] opacity-0")}>
-        <AppFrame onLink={onLink} onLoad={() => setIsLoaded(true)} title={app.name} url={appVersionUrl(app)} />
+        <AppFrame onLink={onLink} onLoad={() => setIsLoaded(true)} title={app.name} url={appVersionUrl(app, threadRef?.environmentId ?? null)} />
       </div>
       <Splash app={app} isOver={isDrawn} />
     </div>
@@ -114,7 +113,6 @@ function useSyncTab(threadRef: ScopedThreadRef | null, surface: AppSurface, app:
 export function AppPanel({ surface, threadRef }: { readonly surface: AppSurface; readonly threadRef: ScopedThreadRef | null }) {
   const environmentId = threadRef?.environmentId ?? null;
   const { app, error, start, readLog } = useMiniApp(surface.resourceId, environmentId);
-  const isElsewhere = machineIdOf(environmentId) !== null;
   const [showsLog, setShowsLog] = useState(false);
   const [reloads, setReloads] = useState(0);
   useSyncTab(threadRef, surface, app);
@@ -122,11 +120,10 @@ export function AppPanel({ surface, threadRef }: { readonly surface: AppSurface;
   // The page would start it too, with its first action; this way a failure has somewhere to show.
   const version = app?.version;
   useEffect(() => {
-    if (version !== undefined && !isElsewhere) start();
-  }, [version, isElsewhere, start]);
+    if (version !== undefined) start();
+  }, [version, start]);
 
-  if (isElsewhere) return <Centered>{surface.name} is on another computer. Open it there: apps don't run from afar yet.</Centered>;
-  if (error) return <Centered>{surface.name} is gone.</Centered>;
+  if (error) return <Centered>{missingAppText(surface.name, error, environmentId)}</Centered>;
   if (!app) return <Centered>Opening…</Centered>;
   return (
     <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-background">

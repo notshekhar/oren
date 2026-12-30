@@ -36,6 +36,15 @@ function previewUrlProtocol(rawUrl: string): string | undefined {
 }
 
 /**
+ * `0.0.0.0` as `localhost`. Dev servers print it for "every address", which
+ * only a listener can use; opened, it would not follow the machine as
+ * `localhost` does (apps/desktop/src/preview/sessions.ts).
+ */
+export function browsableUrl(url: string): string {
+  return url.replace(/^(https?:\/\/)0\.0\.0\.0(?=[:/?#]|$)/i, "$1localhost");
+}
+
+/**
  * Normalise a free-form URL string into a fully-qualified `http(s)://` URL.
  *
  * - Bare loopback hosts (`localhost`, `localhost:5173`) become `http://...`.
@@ -72,5 +81,5 @@ export function normalizePreviewUrl(rawUrl: string): string {
       protocol: parsed.protocol,
     });
   }
-  return parsed.href;
+  return browsableUrl(parsed.href);
 }

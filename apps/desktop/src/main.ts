@@ -30,7 +30,7 @@ import { ModelPrices } from "./core/modelPrices.js";
 import { createDeviceService } from "./devices/index.js";
 import { HostClient, type HostProcess } from "./hostClient.js";
 import { TERMINAL_PORT_CHANNEL } from "./hostProtocol.js";
-import { PreviewManager } from "./preview.js";
+import { PreviewManager, PreviewSessions } from "./preview.js";
 import { connectCore, handleCalls } from "./ipc/coreBridge.js";
 import { connectMachines } from "./ipc/machinesBridge.js";
 import { backgroundAlerts } from "./window/backgroundAlerts.js";
@@ -210,7 +210,7 @@ const machines = new Machines({
   version: app.getVersion(),
   log: (line) => console.error(`[oren machines] ${line}`),
 });
-const previews = new PreviewManager();
+const previews = new PreviewManager(new PreviewSessions(machines.source));
 const mainWindow = new MainWindow({ preloadPath, iconPath: appIconPath, onLoad: connectTerminalPort });
 /** oren's story, told over the desktop on the first launch (onboarding/). */
 const onboarding = new OnboardingWindow(preloadPath);
@@ -280,9 +280,9 @@ app.whenReady().then(() => {
   // still spin up a core and a window before the process went away.
   if (!gotSingleInstanceLock) return;
   handleRendererScheme(rendererDirectory);
-  handleImageScheme((machineId, path) => machines.readFile(machineId, path));
-  handlePageScheme((machineId, path) => machines.readFile(machineId, path));
-  if (core.miniApps) handleAppScheme(core.miniApps);
+  handleImageScheme(machines.source);
+  handlePageScheme(machines.source);
+  handleAppScheme(machines.source);
   app.on("web-contents-created", (_event, contents) => keepPreviewLinksInPanel(contents));
 
   const alerts = backgroundAlerts({

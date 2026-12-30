@@ -1,4 +1,8 @@
-/** Mini apps for the renderer: what they are, starting one, and its log. Agents make them through oren's MCP server. */
+/**
+ * Mini apps for the window, of this machine or of another one showing them:
+ * what they are, starting one, its log, and what its address answers
+ * (miniApps/appServer.ts). Agents make them through oren's MCP server.
+ */
 import type { MiniApps } from "../../miniApps/index.js";
 import { requireString, type HandlerTable } from "./table.js";
 
@@ -13,5 +17,11 @@ export function miniAppHandlers(apps: MiniApps): HandlerTable {
       return apps.get(id);
     },
     "app.log": (params) => apps.log(requireString(params, "id")),
+    // Plain bytes: a Buffer turns itself into an array of numbers on its way to JSON.
+    "app.page": async (params) => {
+      const bytes = await apps.pageFile(requireString(params, "id"), requireString(params, "path"));
+      return bytes && new Uint8Array(bytes);
+    },
+    "app.call": (params) => apps.call(requireString(params, "id"), requireString(params, "action"), requireString(params, "input")),
   };
 }
