@@ -70,14 +70,21 @@ export function composerImageDedupKey(image: ComposerImageAttachment): string {
   return `${image.mimeType}\u0000${image.sizeBytes}\u0000${image.name}`;
 }
 
+/** Whether the draft holds a message, not just a model picked for one. */
+export function draftHasMessage(draft: ComposerThreadDraftState): boolean {
+  return (
+    draft.prompt.length > 0 ||
+    draft.images.length > 0 ||
+    draft.persistedAttachments.length > 0 ||
+    draft.elementContexts.length > 0 ||
+    draft.previewAnnotations.length > 0 ||
+    draft.reviewComments.length > 0
+  );
+}
+
 export function shouldRemoveDraft(draft: ComposerThreadDraftState): boolean {
   return (
-    draft.prompt.length === 0 &&
-    draft.images.length === 0 &&
-    draft.persistedAttachments.length === 0 &&
-    draft.elementContexts.length === 0 &&
-    draft.previewAnnotations.length === 0 &&
-    draft.reviewComments.length === 0 &&
+    !draftHasMessage(draft) &&
     Object.keys(draft.modelSelectionByProvider).length === 0 &&
     draft.activeProvider === null &&
     draft.runtimeMode === null &&

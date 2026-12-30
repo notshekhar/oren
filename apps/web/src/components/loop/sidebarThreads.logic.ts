@@ -40,6 +40,10 @@ export interface SidebarThreadRow {
   readonly branch: string | null;
   readonly worktreePath: string | null;
   readonly updatedAt: string;
+  /** When the person last wrote in it. An older oren doesn't say, so there it is the last activity. */
+  readonly lastPromptAt: string;
+  /** The agents that ran in it, the latest first. */
+  readonly agents: readonly string[];
   readonly state: SidebarThreadState;
   /** The dot and label, or null for a thread with nothing to report. */
   readonly status: ThreadStatusPill | null;
@@ -134,6 +138,8 @@ export function classifySidebarThread(
     branch: thread.branch,
     worktreePath: thread.worktreePath,
     updatedAt: thread.updatedAt,
+    lastPromptAt: thread.lastPromptAt ?? thread.updatedAt,
+    agents: thread.agents ?? [],
     state,
     status,
     waitingSince: Number.isFinite(waitingSince) ? waitingSince : 0,

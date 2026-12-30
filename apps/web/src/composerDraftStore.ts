@@ -20,6 +20,7 @@ export { useComposerDraftStore } from "./composerDraftStore/store";
 export {
   useComposerDraftModelState,
   useComposerThreadDraft,
+  useThreadHasDraft,
   useEffectiveComposerModelState,
 } from "./composerDraftStore/hooks";
 export {

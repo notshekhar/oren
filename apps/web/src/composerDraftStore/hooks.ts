@@ -7,7 +7,7 @@ import {
 import { UnifiedSettings } from "@loop/contracts/settings";
 import { useMemo } from "react";
 import { useShallow } from "zustand/react/shallow";
-import { EMPTY_COMPOSER_DRAFT_MODEL_STATE, EMPTY_THREAD_DRAFT } from "./draftContent";
+import { draftHasMessage, EMPTY_COMPOSER_DRAFT_MODEL_STATE, EMPTY_THREAD_DRAFT } from "./draftContent";
 import { deriveEffectiveComposerModelState } from "./effectiveModelState";
 import { DraftId } from "./schema";
 import { useComposerDraftStore } from "./store";
@@ -22,6 +22,14 @@ import type {
 export function useComposerThreadDraft(threadRef: ComposerThreadTarget): ComposerThreadDraftState {
   return useComposerDraftStore((state) => {
     return getComposerDraftState(state, threadRef) ?? EMPTY_THREAD_DRAFT;
+  });
+}
+
+/** Whether a message was left unsent in the thread `threadKey` (scopedThreadKey) names. */
+export function useThreadHasDraft(threadKey: string): boolean {
+  return useComposerDraftStore((state) => {
+    const draft = state.draftsByThreadKey[threadKey];
+    return draft !== undefined && draftHasMessage(draft);
   });
 }
 

@@ -3,124 +3,39 @@
  *
  * The other two styles are lists of everything: `threads` groups every thread
  * under its project, `projects` lists the folders and opens one at a time.
- * This one drops the cross-project list entirely — the project moves into a
- * switcher in the header, and the body belongs to it.
+ * This one gives the panel to the project you are in: its name and what you
+ * can start on top (ProjectHeader), then its threads by the day you last wrote
+ * in them (threadList/).
  *
- * What that buys is room. With one project's threads in the panel, a row can
- * afford two lines (title, then branch) and the sections can be STATES rather
- * than dates: needs you, recent (working ones included, in place), settled. Each is short enough to read
- * at a glance, which is the whole reason to give up the wide view.
- *
- * What it costs is that a thread finishing in another project is invisible
- * until you switch. "Needs you" is deliberately the one section that reaches
- * every other project, so nothing can sit blocked in a folder you are not
- * looking at; the machine picker counts what waits on other machines. The project's own asks keep their place in its list.
+ * What that costs is that a thread waiting on you in another project is out of
+ * sight, so those are counted beside the project's name; the machine picker
+ * counts what waits on other machines.
  */
-import { SessionListEnd } from "./SessionListEnd";
-import { useSessionPaging } from "../../loop/useSessionPaging";
-import { scopeProjectRef } from "@loop/runtime/environment";
-import {
-  ChevronsUpDownIcon,
-  FolderPlusIcon,
-  LayersIcon,
-  PlusIcon,
-  SearchIcon,
-} from "lucide-react";
-import { ZedFolder } from "../icons/zed";
-import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import { useParams } from "@tanstack/react-router";
+import { scopeProjectRef } from "@loop/runtime/environment";
+import type { EnvironmentThreadShell } from "@loop/runtime/state/models";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { openCommandPalette } from "../../commandPaletteBus";
 import { useComposerDraftStore } from "../../composerDraftStore";
 import { isDesktopShell } from "../../env";
 import { useNewThreadHandler } from "../../hooks/useHandleNewThread";
 import { usePrimaryEnvironmentId } from "../../state/environments";
-import { cn } from "../../lib/utils";
-import { SidebarChromeFooter, SidebarChromeHeader } from "../sidebar/SidebarChrome";
 import { ComputerPicker } from "../sidebar/ComputerPicker";
+import { SidebarChromeFooter, SidebarChromeHeader } from "../sidebar/SidebarChrome";
 import { useScopedSidebarEntities } from "../sidebar/useComputerScope";
-import {
-  SidebarContent,
-  SidebarGroup,
-  SidebarGroupContent,
-  SidebarMenu,
-  SidebarMenuButton,
-  SidebarMenuItem,
-} from "../ui/sidebar";
-import {
-  orderProjectsForSidebar,
-  pickSidebarProject,
-  resolveActiveProjectId,
-} from "./ProjectSidebar.logic";
-import { ProjectHeaderMenu } from "./ProjectHeaderMenu";
-import { ProjectTitleEditor } from "./ProjectRowMenu";
-import { SidebarSectionHeader } from "./SidebarThreadRows";
-import { SidebarThreadTree } from "./SidebarThreadTree";
-import { useProjectActions, type ProjectActionTarget } from "./useProjectActions";
+import { SidebarContent, SidebarGroup, SidebarGroupContent } from "../ui/sidebar";
+import { ProjectHeader } from "./ProjectHeader";
+import { orderProjectsForSidebar, pickSidebarProject, resolveActiveProjectId } from "./ProjectSidebar.logic";
+import { buildSidebarThreadSections, threadsNeedingYou, type SidebarThreadRow } from "./sidebarThreads.logic";
+import { OtherProjectAsks } from "./threadList/OtherProjectAsks";
+import { ThreadList } from "./threadList/ThreadList";
 import { useSidebarThreadOptions } from "./useSidebarThreadOptions";
 import { useThreadRowActions } from "./useThreadRowActions";
-import {
-  buildSidebarThreadSections,
-  openThreadsByRecency,
-  sectionsForProject,
-  threadsNeedingYou,
-  type SidebarThreadRow as ThreadRowModel,
-} from "./sidebarThreads.logic";
 
-/** Settled threads revealed per press, matching the other styles' shelf. */
-const SETTLED_PAGE = 25;
+type ScopedProject = ReturnType<typeof useScopedSidebarEntities>["projects"][number];
 
-const ThreadSection = memo(function ThreadSection({
-  label,
-  rows,
-  activeThreadId,
-  onContextMenu,
-  onArchive,
-  collapsible = false,
-  tone,
-}: {
-  label: string;
-  rows: readonly ThreadRowModel[];
-  activeThreadId: string | null;
-  onContextMenu: (row: ThreadRowModel, position: { x: number; y: number }) => void;
-  onArchive: (row: ThreadRowModel) => void;
-  collapsible?: boolean;
-  tone?: "alert";
-}) {
-  const [open, setOpen] = useState(true);
-  const onToggle = useCallback(() => setOpen((value) => !value), []);
-  // An empty section is not drawn at all. A permanently-visible "Needs you (0)"
-  // is how a section stops being read.
-  if (rows.length === 0) return null;
-  return (
-    <>
-      <SidebarSectionHeader
-        count={rows.length}
-        label={label}
-        {...(collapsible ? { onToggle, open } : {})}
-        {...(tone ? { tone } : {})}
-      />
-      {!collapsible || open ? (
-        <div className="flex flex-col gap-px">
-          {rows.map((row) => (
-            <SidebarThreadTree
-              activeThreadId={activeThreadId}
-              key={row.id}
-              onArchive={onArchive}
-              onContextMenu={onContextMenu}
-              row={row}
-            />
-          ))}
-        </div>
-      ) : null}
-    </>
-  );
-});
-
-export default function FocusedSidebar() {
-  // The chosen computer's projects and threads (ComputerPicker).
-  const { projects, threads } = useScopedSidebarEntities();
-
+/** The project the panel is on, and the thread open in it. */
+function useSidebarProject(projects: readonly ScopedProject[], threads: readonly EnvironmentThreadShell[]) {
   const params = useParams({ strict: false }) as {
     environmentId?: string;
     threadId?: string;
@@ -167,48 +82,26 @@ export default function FocusedSidebar() {
     environmentId: routeProjectId ? routeEnvironmentId : (lastProject?.environmentId ?? null),
     primaryEnvironmentId,
   });
+  return { currentProject, activeThreadId: params.threadId ?? null };
+}
 
+export default function FocusedSidebar() {
+  // The chosen computer's projects and threads (ComputerPicker).
+  const { projects, threads } = useScopedSidebarEntities();
+  const { currentProject, activeThreadId } = useSidebarProject(projects, threads);
   const options = useSidebarThreadOptions(threads);
-  const sections = useMemo(() => buildSidebarThreadSections(threads, options), [options, threads]);
-  const mine = useMemo(
-    () => (currentProject ? sectionsForProject(sections, currentProject.id, currentProject.environmentId) : null),
-    [currentProject, sections],
-  );
-  const needsYou = threadsNeedingYou(threads, options).filter(
-    (row) => row.projectId !== currentProject?.id || row.environmentId !== currentProject.environmentId,
-  );
-
-  const [settledVisible, setSettledVisible] = useState(SETTLED_PAGE);
+  const actions = useThreadRowActions();
   const startNewThread = useNewThreadHandler();
-  // This project's own newest page, then the next as the list nears its end.
-  const sessionPaging = useSessionPaging({
-    environmentIds: [],
-    folders: currentProject ? [{ environmentId: currentProject.environmentId, cwd: currentProject.id }] : null,
-  });
-
-  // The same actions the project rows carry in the other styles — with one
-  // project in the panel there is no row to hang them off, so they ride the
-  // header beside the switcher.
-  const { renameProject, removeProject, copyProjectPath, openProjectContextMenu } =
-    useProjectActions();
-  const { openContextMenu, archive } = useThreadRowActions();
-  const [renaming, setRenaming] = useState(false);
-  const target: ProjectActionTarget | null = currentProject
-    ? {
-        id: currentProject.id,
-        environmentId: currentProject.environmentId,
-        title: currentProject.title,
-        workspaceRoot: currentProject.workspaceRoot,
-      }
-    : null;
   const onNewThread = useCallback(() => {
-    if (!currentProject) return;
-    void startNewThread(scopeProjectRef(currentProject.environmentId, currentProject.id));
+    if (currentProject) void startNewThread(scopeProjectRef(currentProject.environmentId, currentProject.id));
   }, [currentProject, startNewThread]);
 
-  const activeThreadId = params.threadId ?? null;
-  const settled = mine ? mine.settled.slice(0, settledVisible) : [];
-  const settledRemaining = mine ? mine.settled.length - settled.length : 0;
+  const asksElsewhere = useMemo(
+    () => threadsNeedingYou(threads, options).filter((row) => row.projectId !== currentProject?.id),
+    [currentProject?.id, options, threads],
+  );
+  const running = useMemo(() => buildSidebarThreadSections(threads, options).working.length, [options, threads]);
+  const projectTitle = (row: SidebarThreadRow) => projects.find(({ id }) => id === row.projectId)?.title ?? "";
 
   return (
     <>
@@ -217,154 +110,22 @@ export default function FocusedSidebar() {
         <SidebarGroup>
           <SidebarGroupContent className="flex flex-col gap-1">
             <ComputerPicker folder={currentProject?.workspaceRoot ?? null} />
-            <div
-              className="flex min-w-0 items-center gap-1"
-              onContextMenu={(event) => {
-                if (!target) return;
-                event.preventDefault();
-                event.stopPropagation();
-                openProjectContextMenu(
-                  target,
-                  { x: event.clientX, y: event.clientY },
-                  { onNewThread, onStartRename: () => setRenaming(true) },
-                );
-              }}
-            >
-              {renaming && target ? (
-                <ProjectTitleEditor
-                  onCancel={() => setRenaming(false)}
-                  onCommit={(title) => {
-                    setRenaming(false);
-                    void renameProject(target, title);
-                  }}
-                  title={target.title}
-                />
-              ) : (
-                // The command palette rather than a select: it searches, it
-                // shows each project's favicon, and it is the same list the
-                // threads sidebar opens — so switching projects is one control
-                // wherever you meet it.
-                <button
-                  aria-label="Switch project"
-                  className={cn(
-                    "flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left",
-                    "outline-hidden ring-ring hover:bg-sidebar-row-hover focus-visible:ring-2",
-                  )}
-                  onClick={() => openCommandPalette({ open: "switch-project" })}
-                  type="button"
-                >
-                  <ZedFolder aria-hidden className="size-3.5 shrink-0 opacity-70" />
-                  <span className="min-w-0 flex-1 truncate font-medium text-[13px]">
-                    {currentProject?.title ?? "No projects yet"}
-                  </span>
-                  <ChevronsUpDownIcon
-                    aria-hidden
-                    className="size-3.5 shrink-0 text-sidebar-muted-foreground/80"
-                  />
-                </button>
-              )}
-              {target && !renaming ? (
-                <ProjectHeaderMenu
-                  onCopyPath={copyProjectPath}
-                  onRemove={(project) => void removeProject(project)}
-                  onStartRename={() => setRenaming(true)}
-                  project={target}
-                />
-              ) : null}
-            </div>
-
-            <SidebarMenu>
-              <SidebarMenuItem>
-                <SidebarMenuButton disabled={!currentProject} onClick={onNewThread}>
-                  <PlusIcon />
-                  <span>New thread</span>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-              <SidebarMenuItem>
-                <SidebarMenuButton onClick={() => openCommandPalette({ open: "add-project" })}>
-                  <FolderPlusIcon />
-                  <span>Add project</span>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-              {/* Search lives on the rail from md up; the phone sheet has no rail. */}
-              <SidebarMenuItem className="md:hidden">
-                <SidebarMenuButton onClick={() => openCommandPalette()}>
-                  <SearchIcon />
-                  <span>Search</span>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-              <SidebarMenuItem>
-                {/* The escape hatch. Focused mode's one real risk is forgetting
-                    that the other projects exist. */}
-                <SidebarMenuButton onClick={() => openCommandPalette()}>
-                  <LayersIcon />
-                  <span>All activity</span>
-                  {sections.working.length > 0 ? (
-                    <span className="ml-auto text-[10px] text-sidebar-muted-foreground/80 tabular-nums">
-                      {sections.working.length} running
-                    </span>
-                  ) : null}
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
-
-        <SidebarGroup>
-          <SidebarGroupContent className="flex flex-col">
-            {/* From anywhere on purpose — see the note at the top of the file. */}
-            <ThreadSection
-              activeThreadId={activeThreadId}
-              onArchive={archive}
-              onContextMenu={openContextMenu}
-              label="Needs you"
-              rows={needsYou}
-              tone="alert"
+            <ProjectHeader
+              asks={<OtherProjectAsks projectTitle={projectTitle} rows={asksElsewhere} />}
+              onNewThread={onNewThread}
+              project={currentProject}
+              running={running}
             />
-            {mine ? (
-              <>
-                <ThreadSection
-                  activeThreadId={activeThreadId}
-                  onArchive={archive}
-                  onContextMenu={openContextMenu}
-                  label="Pinned"
-                  rows={mine.pinned}
-                />
-                <ThreadSection
-                  activeThreadId={activeThreadId}
-              onArchive={archive}
-              onContextMenu={openContextMenu}
-                  collapsible
-                  label="Recent"
-                  rows={openThreadsByRecency(mine.needsYou, mine.working, mine.recent)}
-                />
-                <ThreadSection
-                  activeThreadId={activeThreadId}
-              onArchive={archive}
-              onContextMenu={openContextMenu}
-                  collapsible
-                  label="Settled"
-                  rows={settled}
-                />
-                <SessionListEnd
-                  hidden={settledRemaining}
-                  paging={sessionPaging}
-                  reveal={() => setSettledVisible((count) => count + SETTLED_PAGE)}
-                  shown={settled.length}
-                />
-                {mine.pinned.length === 0 &&
-                mine.needsYou.length === 0 &&
-                mine.working.length === 0 &&
-                mine.recent.length === 0 &&
-                mine.settled.length === 0 ? (
-                  <p className="px-2 py-3 text-[13px] text-sidebar-muted-foreground">
-                    No threads in {currentProject?.title} yet.
-                  </p>
-                ) : null}
-              </>
-            ) : (
-              <p className="px-2 py-3 text-[13px] text-sidebar-muted-foreground">No projects yet</p>
-            )}
+            {currentProject ? (
+              <ThreadList
+                actions={actions}
+                activeThreadId={activeThreadId}
+                key={`${currentProject.environmentId}:${currentProject.id}`}
+                options={options}
+                project={currentProject}
+                threads={threads}
+              />
+            ) : null}
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>

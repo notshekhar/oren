@@ -35,7 +35,7 @@ const SIDEBAR_STYLE_OPTIONS: readonly [SidebarStyleOption, ...SidebarStyleOption
     value: "focused",
     label: "One project",
     description:
-      "One project fills the panel, its threads sectioned by what they need from you. Switch projects from the header.",
+      "One project's threads by the day you last wrote in them, each with its agents and what they are doing now. Switch projects from the header.",
   },
 ];
 

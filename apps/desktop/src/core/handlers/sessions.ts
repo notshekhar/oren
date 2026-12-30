@@ -31,6 +31,8 @@ function listRow(row: SessionRow, running: boolean, choices: ThreadChoices | und
     ...(row.parentId && row.kind ? { parentId: row.parentId, threadKind: row.kind } : {}),
     ...(row.pinnedAt !== null ? { pinnedAt: row.pinnedAt } : {}),
     ...(row.worktreePath ? { worktreePath: row.worktreePath, branch: row.branch } : {}),
+    lastPromptAt: row.lastPromptAt,
+    ...(row.agents.length > 0 ? { agents: row.agents } : {}),
     ...(row.snoozedUntil !== null ? { snoozedUntil: row.snoozedUntil, snoozedAt: row.snoozedAt } : {}),
     running,
   };
@@ -43,22 +45,29 @@ function queryOf(params: Params): SessionQuery {
     ...(optionalString(params, "cwd") ? { cwd: optionalString(params, "cwd")! } : {}),
     ...(Array.isArray(params["ids"]) ? { ids: params["ids"].filter((id): id is string => typeof id === "string") } : {}),
     ...(typeof params["limit"] === "number" ? { limit: params["limit"] } : {}),
+    ...(params["order"] === "prompt" ? { order: "prompt" } : {}),
   };
 }
 
 /**
  * A page of active threads, plus what the sidebar needs around it: the
- * pinned threads (shown first however old they are) and the parent and
- * children of every thread on the page, so families nest even when one
- * member is older than the page.
+ * pinned threads (shown first however old they are), the ones mid-turn (one
+ * may be asking something), and the parent and children of every thread on
+ * the page, so families nest even when one member is older than the page.
  */
-function withPinsAndFamilies(sessions: Sessions, query: SessionQuery, page: SessionRow[]): SessionRow[] {
+function withPinsAndFamilies(
+  sessions: Sessions,
+  query: SessionQuery,
+  page: SessionRow[],
+  runningIds: readonly string[],
+): SessionRow[] {
   if (query.archived === true || query.archived === "all" || query.ids) return page;
   const byId = new Map(page.map((row) => [row.id, row]));
   const add = (row: SessionRow | null) => {
     if (row && row.archivedAt === null && !byId.has(row.id)) byId.set(row.id, row);
   };
   for (const row of sessions.pinned(query.cwd)) add(row);
+  for (const row of sessions.list({ ids: runningIds, ...(query.cwd === undefined ? {} : { cwd: query.cwd }) })) add(row);
   for (const row of [...byId.values()]) {
     if (row.parentId) add(sessions.get(row.parentId));
     for (const child of sessions.children(row.id)) add(child);
@@ -120,7 +129,7 @@ export function sessionHandlers(deps: CoreDeps): HandlerTable {
   return {
     "session.list": (params) => {
       const query = queryOf(params);
-      return withPinsAndFamilies(store.sessions, query, store.sessions.list(query)).map((row) =>
+      return withPinsAndFamilies(store.sessions, query, store.sessions.list(query), turns.runningIds()).map((row) =>
         listRow(row, turns.running(row.id), threadChoices(row)),
       );
     },

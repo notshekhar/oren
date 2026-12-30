@@ -499,6 +499,30 @@ const MIGRATIONS: readonly string[] = [
   ALTER TABLE apps ADD COLUMN project TEXT;
   UPDATE apps SET project = (SELECT cwd FROM sessions WHERE sessions.id = apps.session_id);
   `,
+
+  // 19: what the sidebar orders and marks threads by. `last_prompt_at` is when
+  // the person last wrote, so an agent working never moves a thread;
+  // `agents` is every agent that ran in it, the latest first. Mail from other
+  // threads is stored as a user message too, and is not the person writing.
+  `
+  ALTER TABLE sessions ADD COLUMN last_prompt_at INTEGER;
+  ALTER TABLE sessions ADD COLUMN agents TEXT;
+  UPDATE sessions SET last_prompt_at = COALESCE(
+    (SELECT MAX(created_at) FROM messages
+     WHERE session_id = sessions.id AND role = 'user' AND body NOT LIKE '%"type":"data-team"%'),
+    created_at
+  );
+  UPDATE sessions SET agents = (
+    SELECT json_group_array(agent) FROM (
+      SELECT agent FROM (
+        SELECT agent, at FROM usage WHERE session_id = sessions.id
+        UNION ALL SELECT agent, 0 FROM agent_sessions WHERE session_id = sessions.id
+        UNION ALL SELECT sessions.last_provider, 9e18 WHERE sessions.last_provider IS NOT NULL
+      ) GROUP BY agent ORDER BY MAX(at) DESC
+    )
+  );
+  CREATE INDEX sessions_by_prompt ON sessions (cwd, COALESCE(last_prompt_at, created_at) DESC);
+  `,
 ];
 
 export function openDatabase(path: string): DatabaseSync {

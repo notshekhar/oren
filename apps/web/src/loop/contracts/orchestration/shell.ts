@@ -66,6 +66,10 @@ export const OrchestrationThreadShell = Schema.Struct({
   threadKind: Schema.optional(Schema.Literals(["subthread", "branch", "subagent"])),
   /** oren: when the thread was pinned to the top of the sidebar. */
   pinnedAt: Schema.optional(IsoDateTime),
+  /** oren: when the person last wrote in the thread; absent from an older oren. */
+  lastPromptAt: Schema.optional(IsoDateTime),
+  /** oren: the agents that ran in the thread, the latest first. */
+  agents: Schema.optional(Schema.Array(Schema.String)),
 });
 export type OrchestrationThreadShell = typeof OrchestrationThreadShell.Type;
 /** What a child thread is: started through oren's tools (`subthread`), branched from a message, or an agent's own subagent. */

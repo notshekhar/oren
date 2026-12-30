@@ -39,6 +39,10 @@ export interface SessionRow {
   /** Hidden from the sidebar's active list until then; null when not snoozed. */
   readonly snoozedUntil: number | null;
   readonly snoozedAt: number | null;
+  /** When the person last wrote in it: the sidebar's order, which an agent working never moves. */
+  readonly lastPromptAt: number;
+  /** Every agent that ran in it, the latest first; empty before its first turn. */
+  readonly agents: readonly string[];
   readonly createdAt: number;
   readonly updatedAt: number;
 }
@@ -71,7 +75,15 @@ export interface SessionQuery {
   readonly cwd?: string;
   readonly ids?: readonly string[];
   readonly limit?: number;
+  /** "activity" (default): what changed last first; "prompt": where the person wrote last first. */
+  readonly order?: "activity" | "prompt";
 }
+
+const ORDER_BY = {
+  activity: "updated_at DESC",
+  // A thread copied from an older oren has no time of its last prompt.
+  prompt: "COALESCE(last_prompt_at, created_at) DESC",
+} as const;
 
 export interface ProjectRow {
   readonly cwd: string;
@@ -104,6 +116,8 @@ interface RawSession {
   branch: string | null;
   snoozed_until: number | null;
   snoozed_at: number | null;
+  last_prompt_at: number | null;
+  agents: string | null;
   created_at: number;
   updated_at: number;
 }
@@ -133,6 +147,8 @@ function toSession(row: RawSession): SessionRow {
     branch: row.branch,
     snoozedUntil: row.snoozed_until,
     snoozedAt: row.snoozed_at,
+    lastPromptAt: row.last_prompt_at ?? row.created_at,
+    agents: row.agents ? (JSON.parse(row.agents) as string[]) : [],
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -168,8 +184,8 @@ export class Sessions {
     const at = this.#now();
     this.#db
       .prepare(
-        `INSERT INTO sessions (id, cwd, provider, model, parent_id, kind, branched_from, name, worktree_path, branch, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO sessions (id, cwd, provider, model, parent_id, kind, branched_from, name, worktree_path, branch, last_prompt_at, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         input.id,
@@ -184,6 +200,7 @@ export class Sessions {
         input.branch ?? null,
         at,
         at,
+        at,
       );
     return this.get(input.id)!;
   }
@@ -193,12 +210,12 @@ export class Sessions {
     return row ? toSession(row) : null;
   }
 
-  /** Newest first. */
+  /** Newest first, by `query.order`. */
   list(query: SessionQuery = {}): SessionRow[] {
     const { sql, values } = whereOf(query);
     const limit = query.limit ?? -1;
     const rows = this.#db
-      .prepare(`SELECT * FROM sessions ${sql} ORDER BY updated_at DESC LIMIT ?`)
+      .prepare(`SELECT * FROM sessions ${sql} ORDER BY ${ORDER_BY[query.order ?? "activity"]} LIMIT ?`)
       .all(...values, limit) as unknown as RawSession[];
     return rows.map(toSession);
   }
@@ -266,7 +283,6 @@ export class Sessions {
     this.#db.prepare("UPDATE sessions SET acp_agent = ?, acp_session = ? WHERE id = ?").run(agent, acpSession, id);
   }
 
-  /** A turn ran on this agent and model: it is the one the thread shows now. */
   /** The threads that run these agent sessions, keyed by agent session id. */
   byAgentSessions(acpSessionIds: readonly string[]): Map<string, string> {
     const found = new Map<string, string>();
@@ -279,10 +295,17 @@ export class Sessions {
     return found;
   }
 
+  /** A turn ran on this agent and model: it is the one the thread shows now. */
   setLastModel(id: string, provider: string, model: string): void {
+    const agents = [provider, ...(this.get(id)?.agents ?? []).filter((agent) => agent !== provider)];
     this.#db
-      .prepare("UPDATE sessions SET last_provider = ?, last_model = ?, updated_at = ? WHERE id = ?")
-      .run(provider, model, this.#now(), id);
+      .prepare("UPDATE sessions SET last_provider = ?, last_model = ?, agents = ?, updated_at = ? WHERE id = ?")
+      .run(provider, model, JSON.stringify(agents), this.#now(), id);
+  }
+
+  /** The person wrote in the thread. */
+  notePrompt(id: string): void {
+    this.#db.prepare("UPDATE sessions SET last_prompt_at = ? WHERE id = ?").run(this.#now(), id);
   }
 
   /** Kept only the first time: it titles the thread until it is named. */

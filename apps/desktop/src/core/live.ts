@@ -52,8 +52,11 @@ export interface LiveSessionsOptions {
   readonly keepIdleMs?: number | undefined;
 }
 
-/** `state`: the thread's goal or usage-limit stop changed (thread.state). */
-export type SessionChange = "running" | "created" | "renamed" | "archived" | "deleted" | "updated" | "state";
+/**
+ * `state`: the thread's goal or usage-limit stop changed (thread.state).
+ * `prompted`: the person wrote in it while a turn ran, so no turn started.
+ */
+export type SessionChange = "running" | "prompted" | "created" | "renamed" | "archived" | "deleted" | "updated" | "state";
 
 /** Sends a notification to every window. */
 export type Broadcast = (method: string, params: unknown) => void;

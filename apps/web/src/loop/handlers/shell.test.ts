@@ -141,6 +141,17 @@ describe("the shell snapshot", () => {
     expect(snapshot.projects[0]?.defaultModelSelection).toBeNull();
   });
 
+  it("says when the person last wrote and which agents ran, and what it can of that from an older oren", async () => {
+    const snapshot = await snapshotOf([
+      row({ id: "a", mtime: 2, lastPromptAt: 1_700_000_050_000, agents: ["codex-cli", "claude-code"] }),
+      row({ id: "b", mtime: 1, provider: "claude-code", lastProvider: "loop" }),
+    ]);
+    expect(snapshot.threads.map(({ lastPromptAt, agents }) => [lastPromptAt, agents])).toEqual([
+      ["2023-11-14T22:14:10.000Z", ["codex-cli", "claude-code"]],
+      [undefined, ["loop"]],
+    ]);
+  });
+
   it("orders threads newest first", async () => {
     const snapshot = await snapshotOf([
       row({ id: "old", mtime: 1_000 }),

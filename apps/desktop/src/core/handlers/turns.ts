@@ -42,8 +42,11 @@ export function turnHandlers(deps: CoreDeps): HandlerTable {
       };
       // A new message wakes a snoozed thread (t3code's Snooze).
       wakeThread(deps.store, deps.live, sessionId);
+      deps.store.sessions.notePrompt(sessionId);
       const goal = deps.goals.command(send);
       if (goal === null) deps.turns.start(send);
+      // A turn that starts says so itself; a message that waits still moves the thread up the sidebar.
+      if (queued) deps.live.status(sessionId, "prompted");
       // `queued`: no turn opens with this message now — one was running, so the
       // agent takes it in later, or it was a `/goal` that oren answered itself.
       return { ok: true, queued: queued || goal === "handled" };

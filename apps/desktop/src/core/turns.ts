@@ -201,6 +201,11 @@ export class Turns {
     return this.#channels.get(sessionId)?.running === true;
   }
 
+  /** The threads mid-turn. */
+  runningIds(): string[] {
+    return [...this.#channels].filter(([, channel]) => channel.running).map(([sessionId]) => sessionId);
+  }
+
   /** Whether any thread is mid-turn on `agentId`. */
   runningOn(agentId: string): boolean {
     return this.#channelsOn(agentId).some((channel) => channel.running);

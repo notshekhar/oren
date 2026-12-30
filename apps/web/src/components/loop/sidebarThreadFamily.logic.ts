@@ -20,35 +20,39 @@ const rowKey = (row: { environmentId: string; id: string }) => `${row.environmen
 const byRecency = (left: SidebarThreadRow, right: SidebarThreadRow): number =>
   Date.parse(right.updatedAt) - Date.parse(left.updatedAt);
 
+/** Whether a row with a parent hangs under it rather than standing on its own. */
+type Nests = (row: SidebarThreadRow) => boolean;
+
 /**
  * The key of the row `row` nests under, or null when it stands on its own.
  * A chain that loops back on itself is broken at the row that closes it, so a
  * bad parent link can never hide a thread.
  */
-function parentKeyOf(row: SidebarThreadRow, byKey: ReadonlyMap<string, SidebarThreadRow>): string | null {
-  if (row.parentId === null || row.pinnedAt !== null) return null;
-  const parentKey = rowKey({ environmentId: row.environmentId, id: row.parentId });
+function parentKeyOf(row: SidebarThreadRow, byKey: ReadonlyMap<string, SidebarThreadRow>, nests: Nests): string | null {
+  const above = (child: SidebarThreadRow) =>
+    child.parentId === null || child.pinnedAt !== null || !nests(child)
+      ? null
+      : rowKey({ environmentId: child.environmentId, id: child.parentId });
+  const parentKey = above(row);
+  if (parentKey === null) return null;
   const seen = new Set([rowKey(row)]);
   for (let key: string | null = parentKey; key !== null; ) {
     if (seen.has(key)) return null;
     seen.add(key);
     const ancestor = byKey.get(key);
     if (!ancestor) return key === parentKey ? null : parentKey;
-    key =
-      ancestor.parentId === null || ancestor.pinnedAt !== null
-        ? null
-        : rowKey({ environmentId: ancestor.environmentId, id: ancestor.parentId });
+    key = above(ancestor);
   }
   return parentKey;
 }
 
-/** The top-level rows, each carrying its children (newest first), recursively. */
-export function nestThreadRows(rows: readonly SidebarThreadRow[]): SidebarThreadRow[] {
+/** The top-level rows, each carrying its children (newest first), recursively. `nests` keeps some children on their own. */
+export function nestThreadRows(rows: readonly SidebarThreadRow[], nests: Nests = () => true): SidebarThreadRow[] {
   const byKey = new Map(rows.map((row) => [rowKey(row), row] as const));
   const childrenOf = new Map<string, SidebarThreadRow[]>();
   const roots: SidebarThreadRow[] = [];
   for (const row of rows) {
-    const parentKey = parentKeyOf(row, byKey);
+    const parentKey = parentKeyOf(row, byKey, nests);
     if (parentKey === null) {
       roots.push(row);
       continue;
@@ -107,7 +111,7 @@ export function placementOf(row: SidebarThreadRow): {
 }
 
 /** The pinned rows, the newest pin first. */
-export function pinnedFirst(rows: readonly SidebarThreadRow[]): SidebarThreadRow[] {
+export function pinnedFirst<Row extends SidebarThreadRow>(rows: readonly Row[]): Row[] {
   return rows
     .filter((row) => row.pinnedAt !== null)
     .toSorted((left, right) => Date.parse(right.pinnedAt!) - Date.parse(left.pinnedAt!));

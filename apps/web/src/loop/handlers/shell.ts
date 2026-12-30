@@ -57,6 +57,9 @@ export interface LoopSessionRow {
   readonly threadKind?: "subthread" | "branch" | "subagent";
   /** oren: epoch ms it was pinned; absent while it is not. */
   readonly pinnedAt?: number;
+  /** oren: epoch ms the person last wrote in it, and every agent that ran in it, the latest first. */
+  readonly lastPromptAt?: number;
+  readonly agents?: readonly string[];
   /** oren: the worktree the thread works in, and its branch. */
   readonly worktreePath?: string;
   readonly branch?: string | null;
@@ -100,6 +103,8 @@ async function fetchWorkingSet(
         host
           .call<readonly LoopSessionRow[]>("session.list", {
             limit: scope.limit,
+            // The list the sidebar draws: an agent working never moves a thread.
+            order: "prompt",
             ...(scope.cwd === null ? {} : { cwd: scope.cwd }),
           })
           .catch(() => {
@@ -169,6 +174,15 @@ function threadFamilyFields(row: LoopSessionRow) {
     ...(row.snoozedUntil
       ? { snoozedUntil: iso(row.snoozedUntil), snoozedAt: row.snoozedAt ? iso(row.snoozedAt) : null }
       : {}),
+  };
+}
+
+/** What the sidebar orders a thread by, and whose marks it wears. An older oren names only the last agent. */
+function threadListFields(row: LoopSessionRow) {
+  const lastAgent = row.lastProvider || row.provider;
+  return {
+    ...(row.lastPromptAt ? { lastPromptAt: iso(row.lastPromptAt) } : {}),
+    agents: row.agents ?? (lastAgent ? [lastAgent] : []),
   };
 }
 
@@ -283,6 +297,7 @@ export const buildShellSnapshot = Effect.fnUntraced(function* (
       updatedAt: iso(row.mtime),
       archivedAt: row.archivedAt ? iso(row.archivedAt) : null,
       ...threadFamilyFields(row),
+      ...threadListFields(row),
       // Liveness is loop's own answer, not something inferred here:
       // `session.list` reports `running` per session from the RPC server's
       // active-session table. Reported only while it is true — the merged

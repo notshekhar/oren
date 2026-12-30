@@ -48,6 +48,25 @@ describe("sessions", () => {
     expect(store.sessions.list({ archived: "all" })).toHaveLength(2);
   });
 
+  test("ordered by prompt, a thread moves only when the person writes, not while an agent works", () => {
+    const { store } = freshStore(clock());
+    for (const id of ["a", "b", "c"]) store.sessions.create(session(id));
+    const order = () => store.sessions.list({ order: "prompt" }).map((s) => s.id);
+    store.sessions.touch("a");
+    store.sessions.setLastModel("b", "codex-cli", "gpt");
+    expect(order()).toEqual(["c", "b", "a"]);
+    store.sessions.notePrompt("a");
+    expect(order()).toEqual(["a", "c", "b"]);
+  });
+
+  test("a thread keeps every agent that ran in it, the latest first", () => {
+    const { store } = freshStore();
+    store.sessions.create(session("a"));
+    expect(store.sessions.get("a")?.agents).toEqual([]);
+    for (const agent of ["claude-code", "codex-cli", "loop", "claude-code"]) store.sessions.setLastModel("a", agent, "m");
+    expect(store.sessions.get("a")?.agents).toEqual(["claude-code", "loop", "codex-cli"]);
+  });
+
   test("keeps only the first user message as the fallback title", () => {
     const { store } = freshStore();
     store.sessions.create(session("a"));
@@ -185,8 +204,11 @@ describe("usage totals", () => {
   });
 });
 
-/** Undoes migration 16 (the Usage page's own columns); its trigger goes too, as it writes them. */
+/** Undoes migration 19 (what the sidebar orders and marks threads by). */
+const UNDO_19 = "DROP INDEX sessions_by_prompt; ALTER TABLE sessions DROP COLUMN last_prompt_at; ALTER TABLE sessions DROP COLUMN agents;";
+/** Undoes migrations 19 and 16 (the Usage page's own columns); its trigger goes too, as it writes them. */
 const UNDO_16 =
+  `${UNDO_19} ` +
   "DROP TRIGGER usage_daily_insert; DROP TABLE usage_daily_threads; DROP INDEX usage_by_time; ALTER TABLE usage DROP COLUMN cache_write_tokens; " +
   ["cache_write", "unpriced_input", "unpriced_output", "unpriced_cached", "unpriced_cache_write"]
     .map((name) => `ALTER TABLE usage_daily DROP COLUMN ${name}_tokens;`)
@@ -266,7 +288,7 @@ describe("migrations", () => {
     store.db.close();
     opened.splice(opened.indexOf(store), 1);
     const raw = new DatabaseSync(path);
-    raw.exec("ALTER TABLE apps DROP COLUMN project; PRAGMA user_version = 17;");
+    raw.exec(`${UNDO_19} ALTER TABLE apps DROP COLUMN project; PRAGMA user_version = 17;`);
     raw.close();
 
     const again = openStore(path);
@@ -276,6 +298,34 @@ describe("migrations", () => {
     again.miniApps.save("new", "b", face);
     again.db.exec("DELETE FROM sessions WHERE id = 'a'");
     expect(again.miniApps.list().map(({ id, project }) => [id, project]).toSorted()).toEqual([["new", "/work/app"], ["old", "/work/app"]]);
+  });
+
+  test("threads from before the sidebar's order take it from what the person wrote, and their agents from their turns", () => {
+    const { store, path } = freshStore(clock());
+    for (const id of ["old", "written", "copied"]) store.sessions.create(session(id));
+    const prompt = (id: string, part: object) =>
+      store.messages.save("written", { id, role: "user", format: 1, body: { id, role: "user", parts: [part] } });
+    prompt("m1", { type: "text", text: 'the "type":"data-team" part' });
+    const writtenAt = (store.db.prepare("SELECT created_at AS at FROM messages").get() as { at: number }).at;
+    prompt("m2", { type: "data-team", data: {} });
+    const turn = { sessionId: "written", model: "m", inputTokens: 1, outputTokens: 1, cachedTokens: 0, costUsd: null };
+    for (const agent of ["codex-cli", "loop", "codex-cli"]) store.usage.record({ ...turn, agent });
+    store.agentSessions.save("written", "opencode", "acp-o");
+    store.sessions.setLastModel("written", "claude-code", "m");
+    store.db.close();
+    opened.splice(opened.indexOf(store), 1);
+    const raw = new DatabaseSync(path);
+    raw.exec(`${UNDO_19} PRAGMA user_version = 18;`);
+    raw.close();
+
+    const again = openStore(path);
+    opened.push(again);
+    expect(again.sessions.get("written")).toMatchObject({ lastPromptAt: writtenAt, agents: ["claude-code", "codex-cli", "loop", "opencode"] });
+    const old = again.sessions.get("old")!;
+    expect(old).toMatchObject({ lastPromptAt: old.createdAt, agents: [] });
+    // As a thread moved here from an older oren arrives: its row says nothing of its last prompt.
+    again.db.exec("UPDATE sessions SET last_prompt_at = NULL, agents = NULL WHERE id = 'copied'");
+    expect(again.sessions.list({ order: "prompt" }).map((s) => s.id)).toEqual(["written", "copied", "old"]);
   });
 
   test("turns recorded before the rollup existed are counted when it is built", () => {
