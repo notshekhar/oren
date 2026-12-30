@@ -1,7 +1,7 @@
 import { type CSSProperties, memo } from "react";
 import { type ProviderDriverKind } from "@loop/contracts";
 
-import { providerIconFor } from "./providerIconUtils";
+import { useProviderIcon } from "./providerIconUtils";
 import { fromInstanceId } from "../../loop/handlers/ids";
 import { customProviderName } from "../../loop/providers";
 import { cn } from "~/lib/utils";
@@ -41,7 +41,7 @@ export const ProviderInstanceIcon = memo(function ProviderInstanceIcon(props: {
   statusDotClassName?: string;
   indicatorBackground?: string;
 }) {
-  const Icon = providerIconFor(props.driverKind);
+  const Icon = useProviderIcon(props.driverKind);
   const indicatorBackground = props.indicatorBackground ?? "var(--card)";
   const accentStyle = props.accentColor
     ? ({ "--provider-accent": props.accentColor } as CSSProperties)

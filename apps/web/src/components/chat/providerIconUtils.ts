@@ -2,6 +2,7 @@ import { ProviderDriverKind } from "@loop/contracts";
 import { ClaudeAI, CursorIcon, GrokIcon, Icon, OpenAI, OpenCodeIcon } from "../Icons";
 import { fromInstanceId } from "../../loop/handlers/ids";
 import { providerPresentation } from "../../loop/providers";
+import { useAgentPresentation } from "../../loop/providers/useAgentPresentation";
 export const PROVIDER_ICON_BY_PROVIDER: Partial<Record<ProviderDriverKind, Icon>> = {
   [ProviderDriverKind.make("codex")]: OpenAI,
   [ProviderDriverKind.make("claudeAgent")]: ClaudeAI,
@@ -29,6 +30,12 @@ export function providerIconFor(driverKind: ProviderDriverKind): Icon | null {
     providerPresentation(fromInstanceId(driverKind)).icon ??
     null
   );
+}
+
+/** `providerIconFor`, drawn again when the mark arrives after the first draw: a registry agent's comes from oren core. */
+export function useProviderIcon(driverKind: ProviderDriverKind): Icon | null {
+  useAgentPresentation(fromInstanceId(driverKind));
+  return providerIconFor(driverKind);
 }
 
 export type ModelEsque = {

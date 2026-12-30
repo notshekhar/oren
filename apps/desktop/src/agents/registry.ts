@@ -25,6 +25,7 @@ import { dirname, join } from "node:path";
 
 import type { Settings } from "../store/settings.js";
 import { listAccounts, type AgentAccount } from "./accounts.js";
+import { agentIcon } from "./agentIcons.js";
 import { localAgents } from "./localAgents.js";
 
 /** An agent installed from the ACP registry: how to start it. */
@@ -51,7 +52,7 @@ export interface AgentSpec {
   readonly id: string;
   readonly name: string;
   readonly description?: string;
-  /** The agent's mark (an SVG URL from the registry); built-ins draw their own. */
+  /** The agent's mark (the registry's SVG, as a URL); built-ins draw their own. */
   readonly icon?: string;
   /** The agent's id in the ACP registry, where it has one. */
   readonly registryId?: string;
@@ -139,7 +140,7 @@ export function listAgents(settings: Settings): AgentSpec[] {
       id,
       name: record.name,
       ...(record.description ? { description: record.description } : {}),
-      ...(record.icon ? { icon: record.icon } : {}),
+      ...(record.icon ? { icon: agentIcon(settings, record.icon) } : {}),
       registryId: record.registryId,
       builtin: false,
       installed: record,

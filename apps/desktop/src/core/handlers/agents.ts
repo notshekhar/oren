@@ -48,6 +48,8 @@ export interface AgentHost {
   readonly env: (agentId?: string) => NodeJS.ProcessEnv;
   /** The programs built-in agents download on their first start (agents/nativePrograms.ts). */
   readonly programs?: Pick<NativePrograms, "isMissing" | "ready" | "removeUnused">;
+  /** Fetches the icons of agents that lack one here (agents/agentIcons.ts); whether any came. */
+  readonly keepIcons?: () => Promise<boolean>;
   /** Runs an interactive command in a terminal window. */
   readonly openTerminal: (launch: Launch, title: string) => Promise<void>;
   /** Writes that command as a script for a terminal of oren's own, and gives its path. */
@@ -306,6 +308,7 @@ export function agentHandlers(deps: CoreDeps, host: AgentHost): HandlerTable {
         onProgress: (message) => setBusy(agentId, message),
       });
       recordInstall(settings, agentId, installed);
+      void host.keepIcons?.().then((added) => added && host.changed(agentId));
       pruneVersions(host.root, agentId, installed.dir ? entry.version : undefined);
       errors.delete(agentId);
       versions.delete(agentId);

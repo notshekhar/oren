@@ -149,8 +149,7 @@ export function iconFromUrl(url: string): Icon {
 const AGENT_DECORATED = new Map<string, { source: object; decorated: LoopProviderPresentation }>();
 
 export function providerPresentation(loopProviderId: string): LoopProviderPresentation {
-  const cached = DECORATED.get(loopProviderId);
-  if (cached) return cached;
+  // First: an agent asked about before oren core reported it is cached below as a plain name.
   const agent = agentPresentation(loopProviderId);
   if (agent) {
     const previous = AGENT_DECORATED.get(loopProviderId);
@@ -161,6 +160,8 @@ export function providerPresentation(loopProviderId: string): LoopProviderPresen
     AGENT_DECORATED.set(loopProviderId, { source: agent, decorated });
     return decorated;
   }
+  const cached = DECORATED.get(loopProviderId);
+  if (cached) return cached;
   const base = basePresentation(loopProviderId);
   const custom = customProviderName(loopProviderId);
   if (custom !== null) {

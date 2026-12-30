@@ -122,6 +122,19 @@ export function customProviderShape(name: string): CustomProviderShape | undefin
  */
 let AGENT_PRESENTATIONS: ReadonlyMap<string, LoopProviderPresentation & { readonly iconUrl?: string }> = new Map();
 
+const presentationListeners = new Set<() => void>();
+
+/** Calls `listener` whenever an agent's name or mark arrives or changes. Returns an unsubscribe. */
+export function onAgentPresentationsChange(listener: () => void): () => void {
+  presentationListeners.add(listener);
+  return () => presentationListeners.delete(listener);
+}
+
+/** The agents as last reported: a new map only when one of them changed. */
+export function agentPresentations(): ReadonlyMap<string, LoopProviderPresentation> {
+  return AGENT_PRESENTATIONS;
+}
+
 export function rememberAgentPresentations(
   agents: Iterable<{
     readonly id: string;
@@ -148,7 +161,10 @@ export function rememberAgentPresentations(
       ...(iconKey ? { iconKey } : {}),
     });
   }
+  const same = next.size === AGENT_PRESENTATIONS.size && [...next].every(([id, agent]) => AGENT_PRESENTATIONS.get(id) === agent);
+  if (same) return;
   AGENT_PRESENTATIONS = next;
+  for (const listener of presentationListeners) listener();
 }
 
 export function agentPresentation(id: string): (LoopProviderPresentation & { readonly iconUrl?: string }) | undefined {
