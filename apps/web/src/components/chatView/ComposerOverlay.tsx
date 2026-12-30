@@ -1,3 +1,4 @@
+import { useLasted } from "../../hooks/useLasted";
 import type { ReactNode } from "react";
 import { cn } from "~/lib/utils";
 import { ComposerBannerStack } from "../chat/ComposerBannerStack";
@@ -11,6 +12,9 @@ import type { ThreadEnvironmentState } from "./useThreadEnvironment";
 import type { OptimisticMessages } from "./useOptimisticMessages";
 import type { DraftHero } from "./useDraftHero";
 import type { ComposerBanners } from "./useComposerBanners";
+
+/** Most threads are there before this, and a label that only flashes is worse than none. */
+const SLOW_SYNC_MS = 600;
 
 /** What floats over the bottom of the timeline: banners, queued turns, and the composer. */
 export function ComposerOverlay({
@@ -35,6 +39,7 @@ export function ComposerOverlay({
   footerSlots: ReactNode;
 }) {
   const { threadSyncPhase } = route;
+  const syncIsSlow = useLasted(threadSyncPhase !== null, SLOW_SYNC_MS);
   const { setComposerOverlayElement } = overlay;
   const { activeEnvironmentUnavailable } = environment;
   const { queuedTurnsForThisThread, cancelQueuedTurn, sendQueuedTurnEarly } = optimistic;
@@ -50,7 +55,7 @@ export function ComposerOverlay({
         <div className="pointer-events-auto relative z-10">
           <div>
             <ComposerBannerStack className="relative z-0" items={composerBannerItems} />
-            {threadSyncPhase && !activeEnvironmentUnavailable ? (
+            {threadSyncPhase && syncIsSlow && !activeEnvironmentUnavailable ? (
               <ThreadSyncStatusPill phase={threadSyncPhase} />
             ) : null}
             <div

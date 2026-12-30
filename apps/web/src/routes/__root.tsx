@@ -13,7 +13,6 @@ import { APP_BASE_NAME, APP_DISPLAY_NAME, APP_STAGE_LABEL } from "../branding";
 import { resolveServerBackedAppDisplayName } from "../branding.logic";
 import { AppSidebarLayout } from "../components/AppSidebarLayout";
 import { CommandPalette } from "../components/CommandPalette";
-import { SlowRpcRequestToastCoordinator } from "../components/SlowRpcRequestToastCoordinator";
 import { Button } from "../components/ui/button";
 import {
   AnchoredToastProvider,
@@ -61,7 +60,6 @@ function RootRouteView() {
         <DocumentTitleSync />
         <GlassAppearanceSync />
         <WindowSettingsSync />
-        <SlowRpcRequestToastCoordinator />
         <EventRouter />
         <CommandPalette>
           <AppSidebarLayout>

@@ -1,7 +1,6 @@
 import { useState, useMemo } from "react";
 import { useAtomValue } from "@effect/atom-react";
 import { WifiOffIcon, TriangleAlertIcon } from "lucide-react";
-import { connectionStatusTitle } from "@loop/runtime/connection";
 import {
   resolveServerConfigVersionMismatch,
   buildVersionMismatchDismissalKey,
@@ -10,6 +9,8 @@ import {
   serverUpdateGuidance,
   dismissVersionMismatch,
 } from "../../versionSkew";
+import { useLasted } from "../../hooks/useLasted";
+import { useMachineTrouble } from "../../loop/machineTrouble";
 import { serverEnvironment } from "../../state/server";
 import type { ComposerBannerStackItem } from "../chat/ComposerBannerStack";
 import { machineBannerItem } from "../machines/machineOffline";
@@ -17,6 +18,9 @@ import { Button } from "../ui/button";
 import { ServerUpdateProgress, ServerUpdateAction } from "../ServerUpdateAction";
 import type { ActiveThreadState } from "./useActiveThread";
 import type { ThreadEnvironmentState } from "./useThreadEnvironment";
+
+/** Every start has a moment in which oren's own server hasn't answered yet: only a longer one is worth a word. */
+const SLOW_TO_ANSWER_MS = 8_000;
 
 /** Banners about the machine: unreachable, reconnecting, or running another version. */
 export function useSystemBanners({
@@ -35,6 +39,8 @@ export function useSystemBanners({
     activeMachine,
     handleReconnectActiveEnvironment,
   } = environment;
+  const machineTrouble = useMachineTrouble(activeMachine);
+  const slowToAnswer = useLasted(activeEnvironmentUnavailableState !== null, SLOW_TO_ANSWER_MS);
   const versionMismatch = resolveServerConfigVersionMismatch(serverConfig);
   const versionMismatchDismissKey =
     versionMismatch && activeThread
@@ -78,9 +84,10 @@ export function useSystemBanners({
     // restarts) and the update banner already shows progress. Hard failure
     // phases still surface so the Reconnect action stays reachable.
     const suppressUnavailableBanner = updateRunning && environmentReconnecting;
-    if (activeMachine && activeMachine.state !== "online") {
-      items.push(machineBannerItem(activeMachine));
+    if (activeMachine) {
+      if (machineTrouble) items.push(machineBannerItem(activeMachine, machineTrouble));
     } else if (
+      slowToAnswer &&
       activeEnvironmentUnavailableState &&
       unavailableConnection &&
       !suppressUnavailableBanner
@@ -103,13 +110,12 @@ export function useSystemBanners({
           id: `environment-unavailable:${activeEnvironmentUnavailableState.environmentId}`,
           variant: unavailableConnection.phase === "error" ? "error" : "warning",
           icon: <WifiOffIcon />,
-          title: `${activeEnvironmentUnavailableState.label}: ${connectionStatusTitle(unavailableConnection)}`,
-          description:
-            unavailableConnection.error ??
-            "Reconnect this environment before sending messages or running actions.",
+          title: "oren is taking long to answer",
+          description: unavailableConnection.error ?? "Your threads are safe. Messages can be sent once it does.",
           actions: (
             <Button
               size="xs"
+              variant="outline"
               disabled={environmentReconnecting}
               onClick={() =>
                 void handleReconnectActiveEnvironment(
@@ -117,7 +123,7 @@ export function useSystemBanners({
                 )
               }
             >
-              {environmentReconnecting ? "Reconnecting..." : "Reconnect"}
+              {environmentReconnecting ? "Trying…" : "Try now"}
             </Button>
           ),
         });
@@ -188,6 +194,8 @@ export function useSystemBanners({
   }, [
     activeEnvironmentUnavailableState,
     activeMachine,
+    machineTrouble,
+    slowToAnswer,
     handleReconnectActiveEnvironment,
     setDismissedVersionMismatchKey,
     showVersionMismatchBanner,

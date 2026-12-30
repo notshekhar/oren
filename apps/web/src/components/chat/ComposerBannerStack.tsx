@@ -1,18 +1,14 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { XIcon } from "lucide-react";
+/** The notices over the footer: the most pressing one shows, the others open above it on hover. */
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 
 import { cn } from "~/lib/utils";
-import { Alert, AlertAction, AlertDescription, AlertTitle } from "../ui/alert";
-import { Button } from "../ui/button";
+import { Notice, type NoticeContent } from "./Notice";
+import { READING_COLUMN } from "./TimelineGutter";
 
 const DISMISS_TRANSITION_MS = 220;
-const frontExitStyle = {
+const exitStyle = {
   opacity: 0,
-  transform: "translate3d(0, 4rem, 0)",
-} satisfies CSSProperties;
-const stackedExitStyle = {
-  opacity: 0,
-  transform: "translate3d(0, 7rem, 0)",
+  transform: "translate3d(0, 0.5rem, 0)",
 } satisfies CSSProperties;
 const restingStyle = {
   opacity: 1,
@@ -22,16 +18,8 @@ const exitTransitionStyle = {
   transition: `transform ${DISMISS_TRANSITION_MS}ms ease-in, opacity ${DISMISS_TRANSITION_MS}ms ease-in`,
 } satisfies CSSProperties;
 
-export interface ComposerBannerStackItem {
+export interface ComposerBannerStackItem extends NoticeContent {
   readonly id: string;
-  readonly variant: "default" | "error" | "info" | "success" | "warning";
-  readonly icon: ReactNode;
-  readonly title: ReactNode;
-  readonly description?: ReactNode;
-  readonly actions?: ReactNode;
-  readonly className?: string;
-  readonly actionClassName?: string;
-  readonly dismissLabel?: string;
   readonly onDismiss?: () => void;
 }
 
@@ -66,7 +54,6 @@ export function ComposerBannerStack({ className, items }: ComposerBannerStackPro
   }
   const stackedItems = items.slice(1);
   const hasStack = stackedItems.length > 0;
-  const showCollapsedStackCap = hasStack && exitingItemId !== frontItem.id;
 
   const requestDismiss = (item: ComposerBannerStackItem) => {
     if (!item.onDismiss || exitingItemId) {
@@ -83,25 +70,13 @@ export function ComposerBannerStack({ className, items }: ComposerBannerStackPro
   };
 
   return (
-    <div className={cn("group/banner-stack mx-auto mb-2 max-w-3xl", className)}>
+    <div className={cn(READING_COLUMN.className, "group/banner-stack mb-1.5", className)}>
       <div
         className={cn(
           "relative flex flex-col-reverse",
           hasStack ? "group-hover/banner-stack:z-50 group-focus-within/banner-stack:z-50" : null,
         )}
       >
-        {showCollapsedStackCap ? (
-          <div
-            className={cn(
-              "pointer-events-none absolute inset-x-0 -top-3 z-0 mx-auto h-3 rounded-t-[22px]",
-              "border border-b-0 border-warning/24 bg-background/96 shadow-[0_6px_18px_rgba(0,0,0,0.06)]",
-              "transition-opacity duration-150 ease-out",
-              "group-hover/banner-stack:opacity-0 group-focus-within/banner-stack:opacity-0",
-            )}
-            style={{ width: "96%" }}
-            aria-hidden="true"
-          />
-        ) : null}
         <div
           className={cn(
             "relative z-10",
@@ -109,14 +84,16 @@ export function ComposerBannerStack({ className, items }: ComposerBannerStackPro
           )}
           style={{
             ...exitTransitionStyle,
-            ...(exitingItemId === frontItem.id ? frontExitStyle : restingStyle),
+            ...(exitingItemId === frontItem.id ? exitStyle : restingStyle),
           }}
         >
-          <ComposerBannerStackAlert
-            item={frontItem}
-            exiting={exitingItemId === frontItem.id}
-            onDismissRequest={() => requestDismiss(frontItem)}
-          />
+          <Notice
+            dismissing={exitingItemId === frontItem.id}
+            notice={frontItem}
+            onDismiss={frontItem.onDismiss && (() => requestDismiss(frontItem))}
+          >
+            {hasStack ? <span className="shrink-0 px-1 text-muted-foreground text-xs tabular-nums">+{stackedItems.length}</span> : null}
+          </Notice>
         </div>
         {hasStack ? (
           <div
@@ -129,7 +106,7 @@ export function ComposerBannerStack({ className, items }: ComposerBannerStackPro
             <div className="min-h-0 overflow-hidden">
               <div
                 className={cn(
-                  "invisible pointer-events-none space-y-2 pb-2 opacity-0",
+                  "invisible pointer-events-none space-y-1.5 pb-1.5 opacity-0",
                   "translate-y-1 transform-gpu transition-[opacity,transform] duration-150 ease-out will-change-[opacity,transform]",
                   "group-hover/banner-stack:visible group-hover/banner-stack:pointer-events-auto group-hover/banner-stack:translate-y-0 group-hover/banner-stack:opacity-100",
                   "group-focus-within/banner-stack:visible group-focus-within/banner-stack:pointer-events-auto group-focus-within/banner-stack:translate-y-0 group-focus-within/banner-stack:opacity-100",
@@ -141,13 +118,13 @@ export function ComposerBannerStack({ className, items }: ComposerBannerStackPro
                     className={cn(exitingItemId === item.id ? "pointer-events-none" : null)}
                     style={{
                       ...exitTransitionStyle,
-                      ...(exitingItemId === item.id ? stackedExitStyle : restingStyle),
+                      ...(exitingItemId === item.id ? exitStyle : restingStyle),
                     }}
                   >
-                    <ComposerBannerStackAlert
-                      item={item}
-                      exiting={exitingItemId === item.id}
-                      onDismissRequest={() => requestDismiss(item)}
+                    <Notice
+                      dismissing={exitingItemId === item.id}
+                      notice={item}
+                      onDismiss={item.onDismiss && (() => requestDismiss(item))}
                     />
                   </div>
                 ))}
@@ -157,52 +134,5 @@ export function ComposerBannerStack({ className, items }: ComposerBannerStackPro
         ) : null}
       </div>
     </div>
-  );
-}
-
-function ComposerBannerStackAlert({
-  item,
-  exiting,
-  onDismissRequest,
-}: {
-  readonly item: ComposerBannerStackItem;
-  readonly exiting: boolean;
-  readonly onDismissRequest: () => void;
-}) {
-  const dismissOnly = item.onDismiss && !item.actions;
-
-  return (
-    <Alert
-      variant={item.variant}
-      className={cn("alert-glass rounded-[22px]", item.className)}
-      data-variant={item.variant}
-    >
-      {item.icon}
-      <AlertTitle>{item.title}</AlertTitle>
-      {item.description ? <AlertDescription>{item.description}</AlertDescription> : null}
-      {item.actions || item.onDismiss ? (
-        <AlertAction
-          className={cn(
-            item.actionClassName,
-            dismissOnly
-              ? "max-sm:col-start-3 max-sm:row-start-1 max-sm:mt-0 max-sm:self-start"
-              : undefined,
-          )}
-        >
-          {item.actions}
-          {item.onDismiss ? (
-            <Button
-              size="icon-xs"
-              variant="ghost"
-              aria-label={item.dismissLabel ?? "Dismiss warning"}
-              disabled={exiting}
-              onClick={onDismissRequest}
-            >
-              <XIcon className="size-3.5" />
-            </Button>
-          ) : null}
-        </AlertAction>
-      ) : null}
-    </Alert>
   );
 }

@@ -73,7 +73,8 @@ function toolWorkEntryHeading(workEntry: WorkLogEntry): string {
 /** The row's heading, and what it acted on unless that only repeats the heading. */
 export function workEntryHeadline(workEntry: WorkLogEntry, workspaceRoot: string | undefined) {
   const heading = toolWorkEntryHeading(workEntry);
-  const rawPreview = workEntryPreview(workEntry, workspaceRoot);
+  // A failed turn is said in full by its heading; the agent's own words are in the row, opened.
+  const rawPreview = workEntry.sourceActivityKind === "turn.error" ? null : workEntryPreview(workEntry, workspaceRoot);
   const preview =
     rawPreview &&
     normalizeCompactToolLabel(rawPreview).toLowerCase() ===

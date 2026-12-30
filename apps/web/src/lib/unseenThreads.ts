@@ -10,6 +10,7 @@ import { useSyncExternalStore } from "react";
 
 import { loopSessionIdFor } from "../loop/handlers/dispatch";
 import { onLoopEvent } from "../loop/transport";
+import { plainError } from "./plainError";
 import { plainLine } from "./plainLine";
 
 /** How the turn you haven't seen ended; `failure` says why it failed, when it did. */
@@ -108,7 +109,7 @@ export function installUnseenThreads(onNavigate: (listener: (path: string) => vo
     const part = event.part as { type?: unknown; data?: unknown } | null;
     if (part?.type === "error") {
       const message = (part.data as { message?: unknown } | undefined)?.message;
-      if (typeof message === "string") errors.set(event.sessionId, message);
+      if (typeof message === "string") errors.set(event.sessionId, plainError(message));
       return;
     }
     if (part?.type !== "session-status") return;

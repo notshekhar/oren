@@ -1,5 +1,6 @@
 import { type EntryClock, isToolPart, type ReasoningPart, type TextPart, type TranscriptPart } from "@loop/transcript";
 
+import { plainError } from "../../../lib/plainError.ts";
 import type { Rows } from "../threadRows.ts";
 import { pushCompaction } from "./compaction.ts";
 import { pushHandoffActivity, pushHookActivity, pushRecapActivity, pushTerminalActivity } from "./noteActivities.ts";
@@ -78,7 +79,7 @@ function pushTurnError(out: Rows, message: string, slot: RowSlot): void {
     id: slot.id,
     tone: "error",
     kind: "turn.error",
-    summary: "The turn failed",
+    summary: plainError(message),
     payload: { detail: message },
     turnId: slot.turnId,
     createdAt: slot.stamp,

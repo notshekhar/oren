@@ -7,8 +7,13 @@
  * error already shown for a thread is not shown again when the thread is
  * reopened.
  */
-import { CircleAlertIcon, XIcon } from "lucide-react";
+import { CircleAlertIcon } from "lucide-react";
 import { memo, useEffect, useState } from "react";
+
+import { plainError } from "~/lib/plainError";
+import { cn } from "~/lib/utils";
+import { Notice } from "./Notice";
+import { READING_COLUMN } from "./TimelineGutter";
 
 const SHOWN_FOR_MS = 7000;
 const seen = new Set<string>();
@@ -40,25 +45,12 @@ export const ThreadErrorBanner = memo(function ThreadErrorBanner({
 
   if (!shown) return null;
   return (
-    <div
-      className="pointer-events-none absolute inset-x-0 z-40 flex justify-center px-4"
-      style={{ bottom: bottomInset + 12 }}
-    >
-      <div
-        role="alert"
-        className="pointer-events-auto flex max-w-[min(36rem,100%)] items-start gap-2 rounded-lg border border-destructive/30 bg-popover px-3 py-2 text-[13px] text-popover-foreground shadow-lg"
-      >
-        <CircleAlertIcon className="mt-0.5 size-4 shrink-0 text-destructive" />
-        <p className="line-clamp-4 min-w-0 whitespace-pre-wrap break-words">{shown}</p>
-        <button
-          type="button"
-          aria-label="Dismiss error"
-          className="-me-1 mt-0.5 shrink-0 rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
-          onClick={() => setShown(null)}
-        >
-          <XIcon className="size-3.5" />
-        </button>
-      </div>
+    <div className={cn(READING_COLUMN.className, "pointer-events-none absolute inset-x-0 z-40")} style={{ bottom: bottomInset + 6 }}>
+      <Notice
+        className="max-w-3xl"
+        notice={{ variant: "error", icon: <CircleAlertIcon />, title: plainError(shown), dismissLabel: "Dismiss error" }}
+        onDismiss={() => setShown(null)}
+      />
     </div>
   );
 });

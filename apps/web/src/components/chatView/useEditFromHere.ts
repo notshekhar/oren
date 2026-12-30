@@ -54,12 +54,12 @@ export function useEditFromHere({
       if (activeEnvironmentUnavailable && activeEnvironmentUnavailableLabel) {
         setThreadError(
           activeThread.id,
-          `Reconnect ${activeEnvironmentUnavailableLabel} before reverting checkpoints.`,
+          `${activeEnvironmentUnavailableLabel} can't be reached right now. Try again once it is back.`,
         );
         return;
       }
       if (phase === "running" || isSendBusy || isConnecting) {
-        setThreadError(activeThread.id, "Interrupt the current turn before reverting checkpoints.");
+        setThreadError(activeThread.id, "Stop the current turn first.");
         return;
       }
       const prompt = activeThread.messages.find((message) => message.id === messageId)?.text ?? "";

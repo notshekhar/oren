@@ -5,7 +5,8 @@
 import { LaptopMinimalIcon, ServerIcon } from "lucide-react";
 import { useState } from "react";
 
-import { machineActions, useMachinesStatus, type Machine, type MachinesStatus } from "../../loop/machines";
+import { machineActions, useMachinesStatus, type Machine, type MachinesStatus, type TailscaleState } from "../../loop/machines";
+import { machineTrouble, type MachineTrouble } from "../../loop/machineTrouble";
 import { readLocalApi } from "../../localApi";
 import { Button } from "../ui/button";
 import { Spinner } from "../ui/spinner";
@@ -14,17 +15,9 @@ import { reportSettingsError } from "../settings/settingsErrors";
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "../settings/settingsLayout";
 import { AddMachine } from "./AddMachine";
 import { MachineDot } from "./MachineDot";
+import { MachineFixButton } from "./MachineFixButton";
 import { PairingCodeForm } from "./PairingCodeForm";
-import { ReconnectButton } from "./ReconnectButton";
 import { SharingSettings } from "./SharingSettings";
-
-const STATE_TEXT = {
-  online: "Online",
-  connecting: "Connecting…",
-  offline: "Offline. It connects by itself once it's awake with oren open.",
-  refused: "No longer lets this machine in. Pair again with a code from its Settings → Machines.",
-  outdated: "Runs another version of oren. Update oren on both machines.",
-} as const satisfies Record<Machine["state"], string>;
 
 const run = (title: string, action: () => Promise<unknown>) =>
   void action().catch((cause: unknown) => reportSettingsError(title, cause));
@@ -60,11 +53,11 @@ function TailscaleRow({ status }: { status: MachinesStatus }) {
   );
 }
 
-/** The way back to a machine that isn't online. */
-function BackOnline({ machine }: { machine: Machine }) {
+/** The way back to a machine that isn't online. Tailscale's own row above has the switch and the sign-in. */
+function BackOnline({ machine, trouble }: { machine: Machine; trouble: MachineTrouble | null }) {
   const [pairing, setPairing] = useState(false);
-  if (machine.state === "online") return null;
-  if (machine.state !== "refused") return <ReconnectButton machine={machine} />;
+  if (!trouble || trouble.cause === "tailscale-off" || trouble.cause === "sign-in") return null;
+  if (trouble.cause !== "refused") return <MachineFixButton cause={trouble.cause} machine={machine} />;
   if (pairing) return <PairingCodeForm machine={machine} onPaired={() => setPairing(false)} />;
   return (
     <Button size="xs" variant="outline" onClick={() => setPairing(true)}>
@@ -73,7 +66,8 @@ function BackOnline({ machine }: { machine: Machine }) {
   );
 }
 
-function MachineRow({ machine }: { machine: Machine }) {
+function MachineRow({ machine, tailscale }: { machine: Machine; tailscale: TailscaleState["state"] }) {
+  const trouble = machineTrouble(machine, tailscale);
   const remove = async () => {
     const sure = await readLocalApi()?.dialogs.confirm(
       `Remove ${machine.name}?\nIts threads leave this machine's sidebar. They stay on ${machine.name}.`,
@@ -89,10 +83,10 @@ function MachineRow({ machine }: { machine: Machine }) {
           <MachineDot online={machine.state === "online"} />
         </span>
       }
-      description={STATE_TEXT[machine.state]}
+      description={trouble ? `${trouble.title}. ${trouble.help}` : "Online"}
       control={
         <>
-          <BackOnline machine={machine} />
+          <BackOnline machine={machine} trouble={trouble} />
           <Button size="xs" variant="ghost" onClick={() => run("Couldn't remove it", remove)}>
             Remove
           </Button>
@@ -119,7 +113,7 @@ export function MachinesSettingsPanel() {
       <SettingsSection id="machines" title="Machines" icon={<LaptopMinimalIcon className="size-4" />}>
         <TailscaleRow status={status} />
         {status.machines.map((machine) => (
-          <MachineRow key={machine.id} machine={machine} />
+          <MachineRow key={machine.id} machine={machine} tailscale={status.tailscale.state} />
         ))}
         {connected ? <AddMachine /> : null}
       </SettingsSection>

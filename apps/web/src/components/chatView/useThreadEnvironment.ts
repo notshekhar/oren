@@ -67,8 +67,8 @@ export function useThreadEnvironment({ thread }: { thread: ActiveThreadState }) 
         toastManager.add(
           stackedThreadToast({
             type: "error",
-            title: "Could not reconnect environment",
-            description: error instanceof Error ? error.message : "Failed to reconnect.",
+            title: "oren still isn't answering",
+            description: error instanceof Error ? error.message : "Quit oren and open it again.",
           }),
         );
       }

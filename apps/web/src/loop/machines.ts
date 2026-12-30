@@ -66,8 +66,19 @@ let status: MachinesStatus | null = null;
 let started = false;
 const listeners = new Set<() => void>();
 
+/** Since when each machine hasn't been online: when it went, or when oren first heard of it. */
+const downSince = new Map<string, number>();
+
+function noteDown({ machines }: MachinesStatus): void {
+  for (const { id, state } of machines) {
+    if (state === "online") downSince.delete(id);
+    else if (!downSince.has(id)) downSince.set(id, Date.now());
+  }
+}
+
 function commit(next: MachinesStatus): MachinesStatus {
   status = next;
+  noteDown(next);
   for (const listener of listeners) listener();
   return next;
 }
@@ -119,6 +130,11 @@ export function useMachinesStatus(): MachinesStatus | null {
 
 export function useMachines(): readonly Machine[] {
   return useMachinesStatus()?.machines ?? NO_MACHINES;
+}
+
+/** Since when the machine hasn't been online (epoch ms); null while it is. */
+export function machineDownSince(id: string): number | null {
+  return downSince.get(id) ?? null;
 }
 
 export function isMachine(environmentId: string): boolean {

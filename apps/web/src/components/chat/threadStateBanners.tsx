@@ -4,8 +4,9 @@
  * actions and wording — Resume, Resume at reset, Snooze until reset.
  */
 import { GaugeIcon, TargetIcon } from "lucide-react";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 
+import { useDeadlinePassed } from "../../hooks/useDeadlinePassed";
 import {
   controlGoal,
   resumeAfterLimit,
@@ -103,7 +104,7 @@ function usageLimitBannerItem(sessionId: string, limit: LoopUsageLimit, resetPas
 
 /** t3code's lines: "Resumes …" once auto-resume is on, "Resets …" before, "Reset …" after. */
 function resetDescription(limit: LoopUsageLimit, resetPassed: boolean): string {
-  if (limit.resetAt === null) return "Reset time unavailable; retry manually";
+  if (limit.resetAt === null) return "The agent didn't say when it ends.";
   const time = snoozeWakeDescription(new Date(limit.resetAt).toISOString(), new Date());
   if (resetPassed) return `Reset ${time}`;
   return limit.autoResume ? `Resumes ${time}` : `Resets ${time}`;
@@ -127,19 +128,8 @@ function Actions({ children }: { children: ReactNode }) {
 
 function Action({ onClick, children }: { onClick: () => void; children: ReactNode }) {
   return (
-    <Button size="xs" variant="outline" onClick={onClick}>
+    <Button size="xs" variant="ghost" onClick={onClick}>
       {children}
     </Button>
   );
-}
-
-/** Whether `deadline` (epoch ms) has passed, re-rendering the moment it does. */
-function useDeadlinePassed(deadline: number | null): boolean {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (deadline === null || deadline <= Date.now()) return;
-    const timer = setTimeout(() => setNow(Date.now()), Math.min(deadline - Date.now() + 50, 2_147_483_647));
-    return () => clearTimeout(timer);
-  }, [deadline, now]);
-  return deadline !== null && deadline <= now;
 }

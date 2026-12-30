@@ -33,27 +33,17 @@ describe("ComposerBannerStack", () => {
     const markup = renderToStaticMarkup(<ComposerBannerStack items={[banner("front")]} />);
 
     expect(markup).not.toContain("data-composer-banner-stack-expanded-items");
-    expect(markup).toContain("alert-glass");
-    expect(markup).toContain('data-variant="warning"');
+    expect(markup).toContain('data-notice="warning"');
     expect(markup).toContain("transform:none");
     expect(markup).not.toContain("will-change:transform");
   });
 
-  it("applies item-specific surface and action layout classes", () => {
+  it("says how many more there are, and offers what can be done", () => {
     const markup = renderToStaticMarkup(
-      <ComposerBannerStack
-        items={[
-          {
-            ...banner("branch"),
-            className: "branch-surface",
-            actionClassName: "branch-actions",
-            actions: <button type="button">Repair</button>,
-          },
-        ]}
-      />,
+      <ComposerBannerStack items={[{ ...banner("front"), actions: <button type="button">Repair</button> }, banner("second"), banner("third")]} />,
     );
 
-    expect(markup).toContain("branch-surface");
-    expect(markup).toContain("branch-actions");
+    expect(markup).toContain("Repair");
+    expect(markup).toContain("+2");
   });
 });
