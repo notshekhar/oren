@@ -10,7 +10,7 @@ const TRAFFIC_LIGHTS_TOP = 10;
 export interface MainWindowOptions {
   preloadPath: string;
   /** Linux and Windows only — macOS takes its icon from the app bundle. */
-  iconPath: string;
+  iconPath: () => string;
   /** Fires on the first load and on every reload. */
   onLoad: () => void;
 }
@@ -138,7 +138,7 @@ export class MainWindow {
       backgroundColor: "#191919",
       // macOS takes its icon from the app bundle, so this is for Linux and
       // Windows, where an unset icon means the default Electron diamond.
-      ...(process.platform === "darwin" ? {} : { icon: this.options.iconPath }),
+      ...(process.platform === "darwin" ? {} : { icon: this.options.iconPath() }),
       titleBarStyle: process.platform === "darwin" ? "hiddenInset" : "default",
       // Centred on Delta's 33px title bar (`--workspace-topbar-height` in
       // apps/web's index.css): the buttons are 14px tall, so 10px down.

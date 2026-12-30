@@ -16,6 +16,7 @@ function listChangedSettings(theme: string, settings: UnifiedSettings): string[]
   return [
     ...(theme !== "system" ? ["Theme"] : []),
     ...(settings.glassOpacity !== DEFAULT_UNIFIED_SETTINGS.glassOpacity ? ["Glass opacity"] : []),
+    ...(settings.appIcon !== DEFAULT_UNIFIED_SETTINGS.appIcon ? ["App icon"] : []),
     ...(settings.environmentIdentificationMode !==
     DEFAULT_UNIFIED_SETTINGS.environmentIdentificationMode
       ? ["Environment identification"]
@@ -72,6 +73,7 @@ const RESTORED_SETTINGS = {
   diffIgnoreWhitespace: DEFAULT_UNIFIED_SETTINGS.diffIgnoreWhitespace,
   environmentIdentificationMode: DEFAULT_UNIFIED_SETTINGS.environmentIdentificationMode,
   glassOpacity: DEFAULT_UNIFIED_SETTINGS.glassOpacity,
+  appIcon: DEFAULT_UNIFIED_SETTINGS.appIcon,
   sidebarThreadPreviewCount: DEFAULT_UNIFIED_SETTINGS.sidebarThreadPreviewCount,
   sidebarProjectGroupingMode: DEFAULT_UNIFIED_SETTINGS.sidebarProjectGroupingMode,
   autoOpenPlanSidebar: DEFAULT_UNIFIED_SETTINGS.autoOpenPlanSidebar,

@@ -144,6 +144,7 @@ export const ClientSettingsPatch = Schema.Struct({
   sidebarV2ConfiguredByUser: Schema.optionalKey(Schema.Boolean),
   timestampFormat: Schema.optionalKey(TimestampFormat),
   wordWrap: Schema.optionalKey(Schema.Boolean),
+  appIcon: Schema.optionalKey(Schema.String),
   profileAvatar: Schema.optionalKey(Schema.String),
   profileImage: Schema.optionalKey(Schema.String),
   showProfileAvatar: Schema.optionalKey(Schema.Boolean),

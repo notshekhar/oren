@@ -4,6 +4,7 @@ import { SwitchSetting } from "./SwitchSetting";
 import { ThemeSetting } from "./ThemeSetting";
 import { GlassOpacitySetting } from "./GlassOpacitySetting";
 import { EnvironmentIdentificationSetting } from "./EnvironmentIdentificationSetting";
+import { AppIconSetting } from "./AppIconSetting";
 import { ProfilePictureSettings } from "./ProfilePictureSettings";
 import { SidebarStyleSetting } from "./SidebarStyleSetting";
 import { InterfaceSizeSetting } from "./InterfaceSizeSetting";
@@ -15,6 +16,7 @@ export function AppearanceSettingsPanel() {
         <ThemeSetting />
         <GlassOpacitySetting />
         <EnvironmentIdentificationSetting />
+        <AppIconSetting />
         <ProfilePictureSettings />
         <SwitchSetting
           {...searchableSetting("word-wrap")}

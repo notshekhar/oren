@@ -6,7 +6,7 @@
  * pipes between them. This file only wires the parts together; each lives in
  * `core/`, `window/` or `ipc/`.
  */
-import { app, ipcMain, MessageChannelMain, powerMonitor, powerSaveBlocker, shell, utilityProcess } from "electron";
+import { app, ipcMain, MessageChannelMain, nativeImage, powerMonitor, powerSaveBlocker, shell, utilityProcess } from "electron";
 import { homedir, hostname } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -33,6 +33,7 @@ import { TERMINAL_PORT_CHANNEL } from "./hostProtocol.js";
 import { PreviewManager, PreviewSessions } from "./preview.js";
 import { connectCore, handleCalls } from "./ipc/coreBridge.js";
 import { connectMachines } from "./ipc/machinesBridge.js";
+import { AppIcon } from "./window/appIcon.js";
 import { backgroundAlerts } from "./window/backgroundAlerts.js";
 import type { DoneRow } from "./window/promptNotifier.js";
 import { systemNotifier } from "./window/systemNotification.js";
@@ -211,7 +212,17 @@ const machines = new Machines({
   log: (line) => console.error(`[oren machines] ${line}`),
 });
 const previews = new PreviewManager(new PreviewSessions(machines.source));
-const mainWindow = new MainWindow({ preloadPath, iconPath: appIconPath, onLoad: connectTerminalPort });
+/** On a Mac the Dock's, elsewhere the window's. */
+const appIcon = new AppIcon({
+  folder: join(rendererDirectory, "app-icons"),
+  settings: store.settings,
+  show: (path) => {
+    // An empty image gives the Dock the bundle's icon back.
+    if (process.platform === "darwin") app.dock?.setIcon(path ?? nativeImage.createEmpty());
+    else mainWindow.current?.setIcon(path ?? appIconPath);
+  },
+});
+const mainWindow = new MainWindow({ preloadPath, iconPath: () => appIcon.path ?? appIconPath, onLoad: connectTerminalPort });
 /** oren's story, told over the desktop on the first launch (onboarding/). */
 const onboarding = new OnboardingWindow(preloadPath);
 const openThread = (id: string) => {
@@ -328,12 +339,14 @@ app.whenReady().then(() => {
   // for a transition that already happened.
   ipcMain.handle("loop:window.isFullscreen", () => mainWindow.isFullScreen());
   ipcMain.handle("loop:window.isFocused", () => mainWindow.isFocused());
+  ipcMain.handle("loop:window.setAppIcon", (_event, picture: string | null) => appIcon.set(picture));
   // Files copied in Finder / Explorer, so a paste can put their paths in.
   ipcMain.handle("loop:clipboard.filePaths", () => clipboardFilePaths());
   ipcMain.handle("loop:drop.fetchImage", (_event, url: string) => fetchDroppedImage(url));
 
   connectOnboarding({ onboarding, mainWindow, store });
 
+  appIcon.start();
   const openFirstWindow = () => (isFirstLaunch(store) ? onboarding.open("first") : mainWindow.open());
   openFirstWindow();
   pet.start();

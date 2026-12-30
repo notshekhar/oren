@@ -32,6 +32,7 @@ import {
   primaryServerWelcomeAtom,
 } from "../state/server";
 import { readProject, setActiveEnvironmentId } from "../state/entities";
+import { AppIconSync } from "../loop/appIconSync";
 import { WindowSettingsSync } from "../loop/windowSettingsSync";
 
 export const Route = createRootRoute({
@@ -60,6 +61,7 @@ function RootRouteView() {
         <DocumentTitleSync />
         <GlassAppearanceSync />
         <WindowSettingsSync />
+        <AppIconSync />
         <EventRouter />
         <CommandPalette>
           <AppSidebarLayout>

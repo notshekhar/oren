@@ -98,6 +98,11 @@ export const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/appearance",
   },
   {
+    id: "app-icon",
+    title: "App icon",
+    to: "/settings/appearance",
+  },
+  {
     id: "profile-picture",
     title: "Profile picture",
     to: "/settings/appearance",

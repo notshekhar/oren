@@ -191,6 +191,10 @@ contextBridge.exposeInMainWorld("loop", {
       return () => machineWorkspaceListeners.delete(listener);
     },
   },
+  /** The icon oren wears while it runs; null is the app's own (window/appIcon.ts). */
+  appIcon: {
+    setAppIcon: (picture: string | null): Promise<void> => ipcRenderer.invoke("loop:window.setAppIcon", picture),
+  },
   /**
    * In-app updates, shaped as upstream's `DesktopBridge` update surface.
    *

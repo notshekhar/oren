@@ -31,6 +31,7 @@ import * as Schema from "effect/Schema";
 
 import { CUSTOM_AVATAR, FACE_IDS } from "../components/avatars/faces";
 import { ThemePreference, type Theme } from "../hooks/useTheme";
+import { APP_ICONS } from "../lib/appIcons";
 import { CANVAS_ZOOM_STEPS, INTERFACE_SCALES } from "../lib/zoom";
 
 /** One setting as core takes it (its `ClientSetting`). */
@@ -142,6 +143,11 @@ export const WINDOW_SETTINGS: readonly WindowSetting[] = [
     { min: MIN_GLASS_OPACITY, max: MAX_GLASS_OPACITY },
   ),
   clientSetting("wordWrap", BOOLEAN, "Wrap long lines in code blocks, tables, diffs and file previews."),
+  clientSetting(
+    "appIcon",
+    Schema.Literals(APP_ICONS.map(({ id }) => id)),
+    "The app's icon in the Dock while oren is open; default is oren's own.",
+  ),
   clientSetting(
     "profileAvatar",
     Schema.Literals([...FACE_IDS, CUSTOM_AVATAR]),
