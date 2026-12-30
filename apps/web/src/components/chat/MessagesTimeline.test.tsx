@@ -319,7 +319,6 @@ describe("MessagesTimeline", () => {
       resolveTimelineIsAtEnd,
       resolveTimelineMinimapHasPersistentGutter,
       resolveTimelineMinimapHitStripWidth,
-      resolveTimelineMinimapInteractiveWidth,
     } = await import("./MessagesTimeline.logic");
 
     expect(resolveTimelineIsAtEnd({ isNearEnd: true, isAtEnd: false })).toBe(true);
@@ -328,24 +327,16 @@ describe("MessagesTimeline", () => {
     expect(resolveTimelineIsAtEnd(undefined)).toBeUndefined();
 
     // The column always leaves the minimap its own 64px gutter on the right,
-    // so the rail persists and its strip is full width at any canvas size.
+    // so the rail persists at any canvas size. Its strip is the ticks' own width,
+    // so a pointer passing beside them opens nothing.
     expect(resolveTimelineMinimapHasPersistentGutter(400)).toBe(true);
     expect(resolveTimelineMinimapHasPersistentGutter(1400)).toBe(true);
-    expect(resolveTimelineMinimapHitStripWidth(400)).toBe(40);
-    expect(resolveTimelineMinimapHitStripWidth(1400)).toBe(40);
+    expect(resolveTimelineMinimapHitStripWidth(400)).toBe(12);
+    expect(resolveTimelineMinimapHitStripWidth(1400)).toBe(12);
     // A pane narrower than the gutter: only what fits.
-    expect(resolveTimelineMinimapHitStripWidth(30)).toBe(18);
+    expect(resolveTimelineMinimapHitStripWidth(20)).toBe(8);
     expect(resolveTimelineMinimapHitStripWidth(0)).toBe(0);
     expect(resolveTimelineMinimapHitStripWidth(Number.NaN)).toBe(0);
-
-    // The collapsed target stays narrow, but an open preview keeps its full
-    // 20rem width plus the 2rem offset from the minimap rail interactive.
-    expect(resolveTimelineMinimapInteractiveWidth(0, false)).toBe(0);
-    expect(resolveTimelineMinimapInteractiveWidth(14, false)).toBe(14);
-    expect(resolveTimelineMinimapInteractiveWidth(40, false)).toBe(40);
-    expect(resolveTimelineMinimapInteractiveWidth(0, true)).toBe("22rem");
-    expect(resolveTimelineMinimapInteractiveWidth(14, true)).toBe("22rem");
-    expect(resolveTimelineMinimapInteractiveWidth(40, true)).toBe("22rem");
   });
 
   it("anchors a sent attachment message using its measured height", () => {

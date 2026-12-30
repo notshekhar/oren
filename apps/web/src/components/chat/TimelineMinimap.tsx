@@ -20,7 +20,7 @@ import {
   resolveMinimapIndexFromPointer,
   resolveMinimapRailHeight,
   resolveMinimapTickTop,
-  resolveTimelineMinimapInteractiveWidth,
+  TIMELINE_MINIMAP_ACTIVE_HIT_STRIP_WIDTH,
   TIMELINE_MINIMAP_ITEM_SPACING,
   TIMELINE_MINIMAP_MIN_ITEMS,
 } from "./timeline/minimapGeometry";
@@ -71,8 +71,9 @@ function railFade(scrollTop: number, maxScroll: number): CSSProperties {
 
 function Preview({ item, top, translate }: { item: TimelineMinimapItem; top: number; translate: string }) {
   return (
+    // The padding is the way from the tick to the text: without it the preview would close on the way there.
     <span
-      className="pointer-events-auto absolute right-8 w-80 cursor-text select-text"
+      className="pointer-events-auto absolute right-6 w-82 cursor-text pe-2 select-text"
       data-minimap-preview
       onMouseMove={(event) => event.stopPropagation()}
       style={{ top, transform: `translateY(${translate})` }}
@@ -113,7 +114,7 @@ function Ticks({
   const start = Math.floor(scrollTop / TIMELINE_MINIMAP_ITEM_SPACING);
   const end = Math.ceil((scrollTop + railHeight) / TIMELINE_MINIMAP_ITEM_SPACING);
   return (
-    <span aria-hidden="true" className="absolute inset-0 overflow-hidden" style={railFade(scrollTop, maxScroll)}>
+    <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 w-6 overflow-hidden" style={railFade(scrollTop, maxScroll)}>
       <span className="absolute top-0 right-0 h-full w-px bg-border/15" />
       {items.slice(start, end).map((item, offset) => {
         const index = start + offset;
@@ -271,7 +272,7 @@ export function TimelineMinimap({ bottomInset, gutter, place, items, scrollNode,
         )}
         style={{
           height: railHeight,
-          width: resolveTimelineMinimapInteractiveWidth(hitStripWidth, activeItem !== null),
+          width: activeItem ? TIMELINE_MINIMAP_ACTIVE_HIT_STRIP_WIDTH : hitStripWidth,
         }}
         type="button"
       >

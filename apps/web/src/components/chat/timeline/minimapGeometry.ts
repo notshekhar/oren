@@ -81,8 +81,10 @@ export function resolveTimelineMinimapHasPersistentGutter(viewportWidth: number)
 }
 
 export const TIMELINE_MINIMAP_HIT_STRIP_LEFT = 12;
-export const TIMELINE_MINIMAP_HIT_STRIP_MAX_WIDTH = 40;
-export const TIMELINE_MINIMAP_EXPANDED_HIT_STRIP_WIDTH = "22rem";
+/** A resting tick (8px) and a little beside it: any more, and previews open for a pointer only passing by. */
+export const TIMELINE_MINIMAP_HIT_STRIP_MAX_WIDTH = 12;
+/** A hovered tick at its full length, while its preview is open. */
+export const TIMELINE_MINIMAP_ACTIVE_HIT_STRIP_WIDTH = 24;
 
 /**
  * The minimap overlays the viewport's right edge, beside the left-aligned
@@ -104,16 +106,4 @@ export function resolveTimelineMinimapHitStripWidth(viewportWidth: number): numb
       Math.floor(sideGutter) - TIMELINE_MINIMAP_HIT_STRIP_LEFT,
     ),
   );
-}
-
-/**
- * Once the preview is open, keep the full preview and the space leading to it
- * interactive. The collapsed strip remains gutter-capped so it cannot block
- * selecting message text.
- */
-export function resolveTimelineMinimapInteractiveWidth(
-  collapsedWidth: number,
-  expanded: boolean,
-): number | string {
-  return expanded ? TIMELINE_MINIMAP_EXPANDED_HIT_STRIP_WIDTH : collapsedWidth;
 }

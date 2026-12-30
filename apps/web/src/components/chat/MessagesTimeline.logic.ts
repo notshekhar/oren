@@ -8,9 +8,7 @@ export {
   resolveTimelineMinimapHasPersistentGutter,
   TIMELINE_MINIMAP_HIT_STRIP_LEFT,
   TIMELINE_MINIMAP_HIT_STRIP_MAX_WIDTH,
-  TIMELINE_MINIMAP_EXPANDED_HIT_STRIP_WIDTH,
   resolveTimelineMinimapHitStripWidth,
-  resolveTimelineMinimapInteractiveWidth,
 } from "./timeline/minimapGeometry";
 export {
   TIMELINE_CONTENT_MAX_WIDTH,
