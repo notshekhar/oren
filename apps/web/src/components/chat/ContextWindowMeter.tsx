@@ -212,7 +212,7 @@ function EmptyContextWindowMeter() {
         className="w-56 max-w-none text-left whitespace-normal"
       >
         <div className="flex flex-col gap-1 p-[var(--floating-content-inset)]">
-          <div className="font-medium text-muted-foreground text-xs">Context Window</div>
+          <div className="font-medium text-muted-foreground text-xs">Context window</div>
           <div className="text-[11px] text-muted-foreground/80">
             Nothing used yet. Fills as the conversation grows.
           </div>
@@ -254,7 +254,7 @@ function resetLabel(epochSeconds: number, now = Date.now()): string {
 
 function SectionLabel({ children }: { children: string }) {
   return (
-    <div className="text-[10px] font-medium uppercase tracking-[0.06em] text-muted-foreground/80">
+    <div className="font-medium text-muted-foreground text-xs">
       {children}
     </div>
   );

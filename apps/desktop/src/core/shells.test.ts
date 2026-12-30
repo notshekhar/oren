@@ -50,6 +50,16 @@ describe("Claude's background shells", () => {
     expect(running(tracker)).toEqual([["a", false], ["b", false]]);
   });
 
+  test("clearing drops the finished ones and keeps what still runs", () => {
+    const tracker = new ShellTracker();
+    claudeShell(tracker, "a", "sleep 4");
+    claudeShell(tracker, "b", "bun dev");
+    expect(tracker.clearFinished()).toBe(false);
+    tracker.observe(claudeExit("a"));
+    expect(tracker.clearFinished()).toBe(true);
+    expect(running(tracker)).toEqual([["b", true]]);
+  });
+
   test("a foreground command is not a shell", () => {
     const tracker = new ShellTracker();
     tracker.observe(up({ sessionUpdate: "tool_call_update", toolCallId: "f", rawInput: { command: "ls" }, _meta: { claudeCode: { toolName: "Bash" } } }));
@@ -145,6 +155,9 @@ describe("through oren core", () => {
 
     finish!();
     expect(await shells()).toMatchObject([{ id: "g1", running: false }]);
+
+    await core.call("session.clearShells", { sessionId: id });
+    expect(await shells()).toEqual([]);
     await core.stop();
   });
 });

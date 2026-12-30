@@ -15,6 +15,11 @@ export const MENU_FULL_HEIGHT_PX = 288;
 /** Never smaller than a few rows. */
 const MIN_HEIGHT_PX = 96;
 
+/** The box of a menu against the input; no wider than its rows read well. */
+export const COMPOSER_MENU_CLASS = "dropdown-glass relative w-full max-w-3xl overflow-hidden rounded-lg";
+/** Its list fits the room the menu opened in. */
+export const COMPOSER_MENU_LIST_HEIGHT = "max-h-[min(18rem,var(--composer-menu-max-height,18rem))]";
+
 export interface AnchorRect {
   readonly top: number;
   readonly bottom: number;

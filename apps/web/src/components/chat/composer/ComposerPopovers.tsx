@@ -45,6 +45,8 @@ export function ComposerPopovers({
             groupSlashCommandSections={
               composerTrigger?.kind === "slash-command" && composerTrigger.query.trim().length === 0
             }
+            agentName={composer.model.selectedProviderStatus?.displayName ?? null}
+            query={composerTrigger?.query ?? ""}
             emptyStateText={menu.composerMenuEmptyState}
             activeItemId={menu.activeComposerMenuItem?.id ?? null}
             onHighlightedItemChange={selection.onComposerMenuItemHighlighted}

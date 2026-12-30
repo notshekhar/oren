@@ -17,6 +17,8 @@ export function commandMenuItems(input: {
   pathEntries: PathEntries;
   provider: ProviderDriverKind;
   providerStatus: ServerProvider | null;
+  /** The commands picked last, newest first. */
+  recentCommands: readonly string[];
 }): ComposerCommandItem[] {
   const { trigger, provider, providerStatus } = input;
   switch (trigger?.kind) {
@@ -25,7 +27,7 @@ export function commandMenuItems(input: {
     case "path":
       return [...contextItems(input.contextMentions), ...pathItems(input.pathEntries)];
     case "slash-command":
-      return slashCommandItems(trigger.query, provider, providerStatus);
+      return slashCommandItems(trigger.query, provider, providerStatus, input.recentCommands);
     case "skill":
       return skillItems(trigger.query, provider, providerStatus);
     default:
@@ -84,10 +86,22 @@ const BUILT_IN_SLASH_COMMANDS = [
   },
 ] satisfies ReadonlyArray<Extract<ComposerCommandItem, { type: "slash-command" }>>;
 
+type SlashItem = Extract<ComposerCommandItem, { type: "slash-command" | "provider-slash-command" }>;
+
+/** How many of the last picked commands lead the menu. */
+const RECENT_SHOWN = 3;
+
+/** The last picked ones first, each still listed once. */
+function recentFirst(items: readonly SlashItem[], recent: readonly string[]): SlashItem[] {
+  const leading = recent.flatMap((label) => items.find((item) => item.label === label) ?? []).slice(0, RECENT_SHOWN);
+  return [...leading.map((item) => ({ ...item, recent: true })), ...items.filter((item) => !leading.includes(item))];
+}
+
 function slashCommandItems(
   triggerQuery: string,
   provider: ProviderDriverKind,
   providerStatus: ServerProvider | null,
+  recent: readonly string[],
 ): ComposerCommandItem[] {
   const providerCommands = (providerStatus?.slashCommands ?? []).map((command) => ({
     id: `provider-slash-command:${provider}:${command.name}`,
@@ -97,9 +111,9 @@ function slashCommandItems(
     label: `/${command.name}`,
     description: command.description ?? command.input?.hint ?? "Run provider command",
   }));
-  const items = [...BUILT_IN_SLASH_COMMANDS, ...providerCommands];
+  const items: SlashItem[] = [...BUILT_IN_SLASH_COMMANDS, ...providerCommands];
   const query = triggerQuery.trim().toLowerCase();
-  return query ? searchSlashCommandItems(items, query) : items;
+  return query ? searchSlashCommandItems(items, query) : recentFirst(items, recent);
 }
 
 function skillItems(

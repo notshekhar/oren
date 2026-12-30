@@ -12,6 +12,7 @@ export function shellHandlers(deps: CoreDeps): HandlerTable {
       const shell = deps.turns.channel(requireString(params, "sessionId"))?.shells.get(requireString(params, "shellId"));
       return { output: shell ? await shellOutputTail(shell) : "" };
     },
+    "session.clearShells": (params) => deps.turns.channel(requireString(params, "sessionId"))?.clearFinishedShells(),
     /**
      * The popover's Stop: finds the shell's process under the agent's adapter
      * and ends its group. `not-found` when it already ended or the agent runs

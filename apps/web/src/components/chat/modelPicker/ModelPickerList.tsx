@@ -1,6 +1,6 @@
 import type { ProviderInstanceId } from "@loop/contracts";
 import { LegendList, type LegendListRef } from "@legendapp/list/react";
-import type { RefObject } from "react";
+import { type RefObject, useMemo } from "react";
 import { ChevronRightIcon } from "lucide-react";
 import { ModelListRow } from "../ModelListRow";
 import { modelPickerModelKey } from "../modelPickerKeys";
@@ -27,14 +27,12 @@ function renderLegacyModelsRow(
       index={index}
       value={modelKey}
       aria-expanded={legacySection.isExpanded}
-      className="group w-full cursor-pointer rounded-md px-2 py-2"
+      className="group w-full cursor-pointer rounded-md px-2 py-1"
       contentClassName="flex w-full items-center gap-3"
     >
-      <div className="min-w-0 flex-1 text-left">
-        <div className="text-xs font-medium leading-snug">Legacy models</div>
-        <div className="mt-1 text-xs font-normal leading-snug text-muted-foreground/80">
-          {legacySection.legacyModels.length} models
-        </div>
+      <div className="flex min-w-0 flex-1 items-center gap-2 text-left text-[13px] leading-5">
+        Legacy models
+        <span className="text-muted-foreground text-xs tabular-nums">{legacySection.legacyModels.length}</span>
       </div>
       <ChevronRightIcon
         className={cn("size-4 transition-transform", legacySection.isExpanded && "rotate-90")}
@@ -51,7 +49,6 @@ export function ModelPickerList(props: {
   favoritesSet: ReadonlySet<string>;
   activeInstanceId: ProviderInstanceId;
   model: string;
-  isLocked: boolean;
   modelJumpLabelByKey: ReadonlyMap<string, string>;
   getModelDisabledReason:
     | ((instanceId: ProviderInstanceId, model: string) => string | null)
@@ -62,13 +59,16 @@ export function ModelPickerList(props: {
   onScrollFadesChange: () => void;
 }) {
   const { legacySection, favoritesSet, filteredModelByKey, getModelDisabledReason } = props;
+  const mixesAgents = new Set([...filteredModelByKey.values()].map((model) => model.instanceId)).size > 1;
+  // What a row shows beyond its own model: the list redraws the rows it recycles when this changes.
+  const rowContext = useMemo(() => ({ favoritesSet, mixesAgents }), [favoritesSet, mixesAgents]);
   return (
     <div className="relative min-h-0 flex-1 overflow-hidden pr-px">
       <ComboboxListVirtualized className="size-full min-w-0 p-0 not-empty:p-0">
         <LegendList<string>
           ref={props.modelListRef}
           data={props.filteredItemKeys}
-          extraData={favoritesSet}
+          extraData={rowContext}
           keyExtractor={(modelKey) => modelKey}
           renderItem={({ item: modelKey, index }) => {
             if (legacySection?.key === modelKey) {
@@ -90,9 +90,7 @@ export function ModelPickerList(props: {
                 providerAccentColor={model.instanceAccentColor}
                 isFavorite={favoritesSet.has(providerModelKey(model.instanceId, model.slug))}
                 isSelected={modelKey === modelPickerModelKey(props.activeInstanceId, props.model)}
-                showProvider
-                preferShortName={!props.isLocked}
-                useTriggerLabel={false}
+                showProvider={mixesAgents}
                 showNewBadge={isModelPickerNewModel(model.driverKind, model.slug)}
                 jumpLabel={props.modelJumpLabelByKey.get(modelKey) ?? null}
                 disabledReason={disabledReason}
@@ -100,7 +98,7 @@ export function ModelPickerList(props: {
               />
             );
           }}
-          estimatedItemSize={52}
+          estimatedItemSize={30}
           drawDistance={480}
           recycleItems
           contentContainerClassName="pl-2 pr-px"

@@ -70,6 +70,12 @@ export async function stopBackgroundShell(
   }
 }
 
+/** Drops the finished shells from the thread's list, in every window. */
+export async function clearFinishedShells(sessionId: string): Promise<void> {
+  // A machine on an older oren can't do this; its list then stays as it was.
+  await loopCall("session.clearShells", { sessionId }).catch(() => undefined);
+}
+
 /** The tail of one shell's output, re-read while it is still running. */
 export function useShellOutput(sessionId: string, shell: BackgroundShell | null): string {
   const [output, setOutput] = useState("");

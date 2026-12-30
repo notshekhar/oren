@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { loopSessionIdFor } from "~/loop/handlers/dispatch";
 import { useComposerPathSearch } from "../../../lib/composerPathSearchState";
+import { recentCommands } from "../../../lib/recentCommands";
 import type { ComposerCommandItem } from "../ComposerCommandMenu";
 import { resolveComposerMenuActiveItemId } from "../composerMenuHighlight";
 import { useComposerContextMentions } from "../useComposerContextMentions";
@@ -43,6 +44,7 @@ export function useComposerCommandMenu(
         pathEntries: workspaceEntries.entries,
         provider: selectedProvider,
         providerStatus: selectedProviderStatus,
+        recentCommands: recentCommands(),
       }),
     [
       composerTrigger,

@@ -1,6 +1,7 @@
 import { type RefObject, useCallback, useRef } from "react";
 import { serializeComposerFileLink } from "@loop/shared/composerFileLink";
 import { contextLinkText } from "@loop/transcript";
+import { rememberCommand } from "../../../lib/recentCommands";
 import type { ComposerCommandItem } from "../ComposerCommandMenu";
 import type { ComposerCommandMenuState } from "./useComposerCommandMenu";
 import type { ComposerInputState } from "./useComposerInputState";
@@ -40,6 +41,7 @@ export function useComposerMenuSelection({
       });
       const { snapshot, trigger } = resolveActiveComposerTrigger();
       if (!trigger) return;
+      if (item.type === "slash-command" || item.type === "provider-slash-command") rememberCommand(item.label);
 
       /** Puts `replacement` where the typed trigger is. */
       const replaceTrigger = (

@@ -21,7 +21,6 @@ export function ModelPickerCombobox(props: {
     searchQuery,
     setSearchQuery,
     favoritesSet,
-    isLocked,
     modelJumpLabelByKey,
     toggleFavorite,
     activateItem,
@@ -77,7 +76,6 @@ export function ModelPickerCombobox(props: {
           favoritesSet={favoritesSet}
           activeInstanceId={props.activeInstanceId}
           model={props.model}
-          isLocked={isLocked}
           modelJumpLabelByKey={modelJumpLabelByKey}
           getModelDisabledReason={getModelDisabledReason}
           onToggleFavorite={toggleFavorite}

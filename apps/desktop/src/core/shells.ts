@@ -93,6 +93,13 @@ export class ShellTracker {
     return this.#shells.has(id) && this.#finish(id, null);
   }
 
+  /** Forgets the finished ones; true when there were any. */
+  clearFinished(): boolean {
+    const finished = this.list().filter((shell) => !shell.running);
+    for (const shell of finished) this.#shells.delete(shell.id);
+    return finished.length > 0;
+  }
+
   /** Stops watching processes; for a thread that is going away. */
   dispose(): void {
     clearInterval(this.#poll);

@@ -1,7 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { shortcutLabelForCommand } from "~/keybindings";
 import { primaryServerKeybindingsAtom } from "~/state/server";
-import { BookmarkIcon, XIcon } from "lucide-react";
+import { XIcon } from "lucide-react";
 import { memo, useEffect, useState } from "react";
 
 import { formatRelativeTimeLabel } from "../../timestampFormat";
@@ -9,6 +9,8 @@ import { cn } from "~/lib/utils";
 import { type PromptStashEntry } from "../../promptStashStore";
 import { Command, CommandGroup, CommandGroupLabel, CommandItem, CommandList } from "../ui/command";
 import { Button } from "../ui/button";
+import { POPUP_LABEL_CLASS } from "../ui/popupLabel";
+import { COMPOSER_MENU_CLASS, COMPOSER_MENU_LIST_HEIGHT } from "./composerMenuPlacement";
 
 const SNIPPET_MAX_CHARS = 90;
 
@@ -99,15 +101,12 @@ export const ComposerStashMenu = memo(function ComposerStashMenu(props: {
 
   return (
     <Command autoHighlight={false} mode="none">
-      <div className="dropdown-glass relative w-full overflow-hidden rounded-[20px]">
-        <CommandList className="max-h-[min(18rem,var(--composer-menu-max-height,18rem))]">
+      <div className={COMPOSER_MENU_CLASS}>
+        <CommandList className={cn("p-1!", COMPOSER_MENU_LIST_HEIGHT)}>
           <CommandGroup>
-            <CommandGroupLabel className="flex items-center gap-1.5 px-3 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/80">
-              <BookmarkIcon className="size-3" aria-hidden="true" />
-              Stashed prompts
-            </CommandGroupLabel>
+            <CommandGroupLabel className={POPUP_LABEL_CLASS}>Stashed prompts</CommandGroupLabel>
             {entries.length === 0 ? (
-              <p className="px-3 pb-3 pt-1 text-muted-foreground/80 text-xs">
+              <p className="px-2 pb-2 text-muted-foreground text-xs">
                 <EmptyStashHint />
               </p>
             ) : (
@@ -116,7 +115,7 @@ export const ComposerStashMenu = memo(function ComposerStashMenu(props: {
                   key={entry.id}
                   value={entry.id}
                   className={cn(
-                    "group/stash cursor-pointer select-none gap-2 hover:bg-transparent hover:text-inherit data-highlighted:bg-transparent data-highlighted:text-inherit",
+                    "group/stash cursor-pointer select-none gap-2 rounded-md py-1 text-[13px]! leading-5 hover:bg-transparent hover:text-inherit data-highlighted:bg-transparent data-highlighted:text-inherit",
                     highlightedId === entry.id && "bg-accent! text-accent-foreground!",
                   )}
                   onMouseMove={() => {
@@ -141,19 +140,17 @@ export const ComposerStashMenu = memo(function ComposerStashMenu(props: {
                         />
                       ))}
                     </span>
-                  ) : (
-                    <BookmarkIcon className="size-4 shrink-0 text-muted-foreground/80" />
-                  )}
-                  <span className="min-w-0 flex-1 truncate text-sm">
+                  ) : null}
+                  <span className="min-w-0 flex-1 truncate">
                     {stashEntrySnippet(entry)}
                   </span>
                   {entry.pendingImageCount ? (
-                    <span className="shrink-0 text-[10px] text-muted-foreground/80">
+                    <span className="shrink-0 text-muted-foreground text-xs">
                       saving {entry.pendingImageCount} image
                       {entry.pendingImageCount === 1 ? "" : "s"}…
                     </span>
                   ) : missingImageCount(entry) > 0 ? (
-                    <span className="shrink-0 text-[10px] text-amber-600">
+                    <span className="shrink-0 text-amber-600 text-xs">
                       {missingImageCount(entry)} image
                       {missingImageCount(entry) === 1 ? "" : "s"} dropped
                     </span>

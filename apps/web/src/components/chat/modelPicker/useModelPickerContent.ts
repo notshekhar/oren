@@ -85,7 +85,6 @@ export function useModelPickerContent(props: ModelPickerContentProps) {
     searchQuery,
     setSearchQuery,
     favoritesSet,
-    isLocked,
     modelJumpLabelByKey,
     toggleFavorite,
     activateItem,

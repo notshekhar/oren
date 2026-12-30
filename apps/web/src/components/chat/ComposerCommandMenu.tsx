@@ -4,7 +4,6 @@ import {
   type ServerProviderSkill,
   type ServerProviderSlashCommand,
 } from "@loop/contracts";
-import { BotIcon } from "lucide-react";
 import { ContextKindIcon } from "./ContextChip";
 import type { ContextMention } from "./composerContextMentions";
 import { memo, useLayoutEffect, useMemo, useRef } from "react";
@@ -18,9 +17,13 @@ import {
   CommandGroupLabel,
   CommandItem,
   CommandList,
-  CommandSeparator,
 } from "../ui/command";
+import { POPUP_LABEL_CLASS } from "../ui/popupLabel";
+import { COMPOSER_MENU_CLASS, COMPOSER_MENU_LIST_HEIGHT as LIST_HEIGHT } from "./composerMenuPlacement";
 import { PierreEntryIcon } from "./PierreEntryIcon";
+
+/** Shorter by `CommandDetail`, so both fit the room the menu opened in. */
+const DESCRIBED_LIST_HEIGHT = "max-h-[calc(min(22rem,var(--composer-menu-max-height,22rem))-3.75rem)]";
 
 export type ComposerCommandItem =
   | {
@@ -35,6 +38,8 @@ export type ComposerCommandItem =
       id: string;
       type: "slash-command";
       command: ComposerSlashCommand;
+      /** Among the last picked: it leads the menu. */
+      recent?: boolean;
       label: string;
       description: string;
     }
@@ -43,6 +48,8 @@ export type ComposerCommandItem =
       type: "provider-slash-command";
       provider: ProviderDriverKind;
       command: ServerProviderSlashCommand;
+      /** Among the last picked: it leads the menu. */
+      recent?: boolean;
       label: string;
       description: string;
     }
@@ -62,29 +69,11 @@ type ComposerCommandGroup = {
   items: ComposerCommandItem[];
 };
 
-function SkillGlyph(props: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.85"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={props.className}
-      aria-hidden="true"
-    >
-      <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" />
-      <path d="m3.3 7 8.7 5 8.7-5" />
-      <path d="M12 22V12" />
-    </svg>
-  );
-}
-
 function groupCommandItems(
   items: ComposerCommandItem[],
   triggerKind: ComposerTriggerKind | null,
   groupSlashCommandSections: boolean,
+  agentName: string | null,
 ): ComposerCommandGroup[] {
   if (triggerKind === "skill") {
     return items.length > 0 ? [{ id: "skills", label: "Skills", items }] : [];
@@ -93,18 +82,18 @@ function groupCommandItems(
   if (triggerKind !== "slash-command" || !groupSlashCommandSections) {
     return [{ id: "default", label: null, items }];
   }
+  return slashCommandGroups(items, agentName);
+}
 
-  const builtInItems = items.filter((item) => item.type === "slash-command");
-  const providerItems = items.filter((item) => item.type === "provider-slash-command");
-
-  const groups: ComposerCommandGroup[] = [];
-  if (builtInItems.length > 0) {
-    groups.push({ id: "built-in", label: "Built-in", items: builtInItems });
-  }
-  if (providerItems.length > 0) {
-    groups.push({ id: "provider", label: "Provider", items: providerItems });
-  }
-  return groups;
+/** In the order the rows already have, so the arrow keys go down the list as it reads. */
+function slashCommandGroups(items: ComposerCommandItem[], agentName: string | null): ComposerCommandGroup[] {
+  const isRecent = (item: ComposerCommandItem) => "recent" in item && item.recent === true;
+  const others = items.filter((item) => !isRecent(item));
+  return [
+    { id: "recent", label: "Recent", items: items.filter(isRecent) },
+    { id: "built-in", label: "oren", items: others.filter((item) => item.type === "slash-command") },
+    { id: "provider", label: agentName ?? "Agent", items: others.filter((item) => item.type === "provider-slash-command") },
+  ].filter((group) => group.items.length > 0);
 }
 
 /** `@` and `#`: threads, projects, models and pull requests under their own headings, then files. */
@@ -118,23 +107,48 @@ function mentionGroups(items: ComposerCommandItem[]): ComposerCommandGroup[] {
   return [...groups].map(([label, groupItems]) => ({ id: label, label: labelled ? label : null, items: groupItems }));
 }
 
+/** Commands and skills, as opposed to the files, threads and models of `@` and `#`. */
+const isCommand = (item: ComposerCommandItem) => item.type !== "path" && item.type !== "context";
+
+/** About what a row shows of a description before it cuts it. */
+const ROW_FITS_CHARS = 60;
+
+/** More of the lit row's description than its one line holds. Two lines always, so the menu keeps its size. */
+function CommandDetail({ item }: { item: ComposerCommandItem }) {
+  return (
+    <div className="h-15 shrink-0 border-border/60 border-t bg-foreground/[0.025] px-3 py-2.5" data-command-detail>
+      <p className="line-clamp-2 text-pretty text-muted-foreground text-xs leading-5">{item.description}</p>
+    </div>
+  );
+}
+
+const LOADING_TEXT: Partial<Record<ComposerTriggerKind, string>> = {
+  skill: "Looking for skills",
+  "pull-request": "Loading pull requests",
+};
+
 export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
   items: ComposerCommandItem[];
   resolvedTheme: "light" | "dark";
   isLoading: boolean;
   triggerKind: ComposerTriggerKind | null;
-  groupSlashCommandSections?: boolean;
-  emptyStateText?: string;
+  /** What was typed after the trigger, marked in the names it matched. */
+  query: string;
+  agentName: string | null;
+  groupSlashCommandSections: boolean;
+  emptyStateText: string;
   activeItemId: string | null;
   onHighlightedItemChange: (itemId: string | null) => void;
   onSelect: (item: ComposerCommandItem) => void;
 }) {
   const listRef = useRef<HTMLDivElement>(null);
   const groups = useMemo(
-    () =>
-      groupCommandItems(props.items, props.triggerKind, props.groupSlashCommandSections ?? true),
-    [props.groupSlashCommandSections, props.items, props.triggerKind],
+    () => groupCommandItems(props.items, props.triggerKind, props.groupSlashCommandSections, props.agentName),
+    [props.agentName, props.groupSlashCommandSections, props.items, props.triggerKind],
   );
+  // Files and threads say all they have in their row, and so do commands when every one is short.
+  const describes = props.items.some((item) => isCommand(item) && item.description.length > ROW_FITS_CHARS);
+  const activeItem = props.items.find((item) => item.id === props.activeItemId);
 
   useLayoutEffect(() => {
     if (!props.activeItemId || !listRef.current) return;
@@ -154,125 +168,100 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
         );
       }}
     >
-      <div
-        ref={listRef}
-        className="dropdown-glass relative w-full overflow-hidden rounded-[20px] **:data-[slot=scroll-area-scrollbar]:data-[orientation=vertical]:my-4"
-      >
+      <div ref={listRef} className={COMPOSER_MENU_CLASS}>
         {props.items.length > 0 ? (
-          <CommandList className="max-h-[min(18rem,var(--composer-menu-max-height,18rem))]">
-            {groups.map((group, groupIndex) => (
-              <div key={group.id}>
-                {groupIndex > 0 ? <CommandSeparator className="my-0.5" /> : null}
-                <CommandGroup>
-                  {group.label ? (
-                    <CommandGroupLabel className="px-3 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/80">
-                      {group.label}
-                    </CommandGroupLabel>
-                  ) : null}
-                  {group.items.map((item) => (
-                    <ComposerCommandMenuItem
-                      key={item.id}
-                      item={item}
-                      resolvedTheme={props.resolvedTheme}
-                      isActive={props.activeItemId === item.id}
-                      onHighlight={props.onHighlightedItemChange}
-                      onSelect={props.onSelect}
-                    />
-                  ))}
-                </CommandGroup>
-              </div>
+          <CommandList className={cn("p-1!", describes ? DESCRIBED_LIST_HEIGHT : LIST_HEIGHT)}>
+            {groups.map((group) => (
+              <CommandGroup key={group.id}>
+                {group.label ? (
+                  <CommandGroupLabel className={POPUP_LABEL_CLASS}>{group.label}</CommandGroupLabel>
+                ) : null}
+                {group.items.map((item) => (
+                  <ComposerCommandMenuItem
+                    key={item.id}
+                    item={item}
+                    query={props.query}
+                    resolvedTheme={props.resolvedTheme}
+                    isActive={props.activeItemId === item.id}
+                    onHighlight={props.onHighlightedItemChange}
+                    onSelect={props.onSelect}
+                  />
+                ))}
+              </CommandGroup>
             ))}
           </CommandList>
         ) : (
-          <div className="px-5 py-3.5">
-            {props.triggerKind === "skill" ? (
-              <CommandGroup>
-                <CommandGroupLabel className="px-0 pt-0 pb-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/80">
-                  Skills
-                </CommandGroupLabel>
-                <p className="text-muted-foreground/80 text-xs">
-                  {props.isLoading
-                    ? "Searching workspace skills..."
-                    : (props.emptyStateText ??
-                      "No skills found. Try / to browse provider commands.")}
-                </p>
-              </CommandGroup>
-            ) : (
-              <p className="text-muted-foreground/80 text-xs">
-                {props.isLoading
-                  ? props.triggerKind === "pull-request"
-                    ? "Loading pull requests..."
-                    : "Searching workspace files..."
-                  : (props.emptyStateText ??
-                    (props.triggerKind === "path"
-                      ? "No matching files or folders."
-                      : "No matching command."))}
-              </p>
-            )}
-          </div>
+          <p className="px-3 py-2.5 text-muted-foreground text-xs">
+            {props.isLoading
+              ? ((props.triggerKind && LOADING_TEXT[props.triggerKind]) ?? "Looking for files")
+              : props.emptyStateText}
+          </p>
         )}
+        {describes && activeItem ? <CommandDetail item={activeItem} /> : null}
       </div>
     </Command>
   );
 });
 
+/** The typed letters stand out in the name they matched. */
+function MatchedLabel({ label, query }: { label: string; query: string }) {
+  const typed = query.trim();
+  const start = typed ? label.toLowerCase().indexOf(typed.toLowerCase()) : -1;
+  if (start < 0) return label;
+  const end = start + typed.length;
+  return (
+    <>
+      {label.slice(0, start)}
+      <span className="font-semibold text-primary">{label.slice(start, end)}</span>
+      {label.slice(end)}
+    </>
+  );
+}
+
+/** Only where it tells rows apart: a file's type, a thread or a model. Commands have none. */
+function ItemIcon({ item, theme }: { item: ComposerCommandItem; theme: "light" | "dark" }) {
+  if (item.type === "path") return <PierreEntryIcon pathValue={item.path} kind={item.pathKind} theme={theme} />;
+  if (item.type === "context") {
+    return <ContextKindIcon kind={item.ref.kind} className="size-4 shrink-0 text-muted-foreground/80" />;
+  }
+  return null;
+}
+
 const ComposerCommandMenuItem = memo(function ComposerCommandMenuItem(props: {
   item: ComposerCommandItem;
+  query: string;
   resolvedTheme: "light" | "dark";
   isActive: boolean;
   onHighlight: (itemId: string | null) => void;
   onSelect: (item: ComposerCommandItem) => void;
 }) {
-  const skillSourceLabel =
-    props.item.type === "skill" ? formatProviderSkillInstallSource(props.item.skill) : null;
+  const { item } = props;
+  const skillSourceLabel = item.type === "skill" ? formatProviderSkillInstallSource(item.skill) : null;
 
   return (
     <CommandItem
-      value={props.item.id}
-      data-composer-item-id={props.item.id}
+      value={item.id}
+      data-composer-item-id={item.id}
       className={cn(
-        "cursor-pointer select-none gap-2 hover:bg-transparent hover:text-inherit data-highlighted:bg-transparent data-highlighted:text-inherit",
+        "cursor-pointer select-none gap-2 rounded-md py-1 text-[13px]! leading-5 hover:bg-transparent hover:text-inherit data-highlighted:bg-transparent data-highlighted:text-inherit",
         props.isActive && "bg-accent! text-accent-foreground!",
       )}
       onMouseMove={() => {
-        if (!props.isActive) props.onHighlight(props.item.id);
+        if (!props.isActive) props.onHighlight(item.id);
       }}
       onMouseDown={(event) => {
         event.preventDefault();
       }}
       onClick={() => {
-        props.onSelect(props.item);
+        props.onSelect(item);
       }}
     >
-      {props.item.type === "path" ? (
-        <PierreEntryIcon
-          pathValue={props.item.path}
-          kind={props.item.pathKind}
-          theme={props.resolvedTheme}
-        />
-      ) : null}
-      {props.item.type === "context" ? (
-        <ContextKindIcon kind={props.item.ref.kind} className="size-4 shrink-0 text-muted-foreground/80" />
-      ) : null}
-      {props.item.type === "slash-command" ? (
-        <BotIcon className="size-4 shrink-0 text-muted-foreground/80" />
-      ) : null}
-      {props.item.type === "provider-slash-command" ? (
-        <span className="inline-flex size-4 shrink-0 items-center justify-center text-muted-foreground/80">
-          <SkillGlyph className="size-3.5" />
-        </span>
-      ) : null}
-      {props.item.type === "skill" ? (
-        <span className="inline-flex size-4 shrink-0 items-center justify-center text-muted-foreground/80">
-          <SkillGlyph className="size-3.5" />
-        </span>
-      ) : null}
-      <span className="flex min-w-0 flex-1 items-center gap-2">
-        <span className="shrink-0">{props.item.label}</span>
-        <span className="min-w-0 flex-1 truncate text-muted-foreground/80 text-xs">
-          {props.item.description}
-        </span>
+      <ItemIcon item={item} theme={props.resolvedTheme} />
+      {/* Commands' names share a column, so their descriptions line up. */}
+      <span className={isCommand(item) ? "w-[min(13rem,45%)] shrink-0 truncate font-medium" : "shrink-0"}>
+        <MatchedLabel label={item.label} query={props.query} />
       </span>
+      <span className="min-w-0 flex-1 truncate text-muted-foreground text-xs">{item.description}</span>
       {skillSourceLabel ? (
         <span className="shrink-0 pl-2 text-muted-foreground/80 text-xs">{skillSourceLabel}</span>
       ) : null}

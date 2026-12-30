@@ -282,6 +282,11 @@ export class SessionChannel implements SessionListener {
     if (this.shells.markStopped(shellId)) this.#emitShells();
   }
 
+  /** The person cleared the finished shells: every window showing the thread drops them. */
+  clearFinishedShells(): void {
+    if (this.shells.clearFinished()) this.#emitShells();
+  }
+
   #emitShells(): void {
     this.#emit({ type: "shells", data: { items: this.shells.list() } });
   }

@@ -72,6 +72,13 @@ export function getTriggerDisplayModelName(model: ModelEsque): string {
   return getDisplayModelName(model, { preferShortName: true });
 }
 
+/** "Claude Code · Work · Opus" → "Opus", where the agent is named beside it already. */
+export function modelNameWithinAgent(model: ModelEsque, agentName: string): string {
+  const label = getTriggerDisplayModelLabel(model);
+  const prefix = `${agentName} · `;
+  return label.startsWith(prefix) ? label.slice(prefix.length) : label;
+}
+
 export function getTriggerDisplayModelLabel(model: ModelEsque): string {
   return getTriggerDisplayModelName(model);
 }
