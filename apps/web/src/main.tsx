@@ -40,7 +40,7 @@ if (isElectron) {
 guardEmbeddedPages();
 installZoom();
 installSelectionShimmer();
-installUnseenThreads((listener) => history.subscribe(listener));
+installUnseenThreads((listener) => history.subscribe(({ location }) => listener(location.pathname)));
 
 // A prompt's notification was clicked (desktop shell): open its thread.
 loopWindow()?.onOpenSession?.((sessionId) => {

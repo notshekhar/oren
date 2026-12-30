@@ -32,6 +32,7 @@ import { planLimitsOf, rememberPlanLimits } from "./planLimits.js";
 import { MessageImages } from "./messageImages.js";
 import type { Store } from "../store/index.js";
 import type { PooledAgent, SessionListener } from "./agentPool.js";
+import { closingWords } from "./closingWords.js";
 import type { Prompts } from "./prompts.js";
 import type { Handoff } from "./handoff.js";
 import type { LiveSessions } from "./live.js";
@@ -269,7 +270,8 @@ export class SessionChannel implements SessionListener {
     this.#emit({ type: "session-running", data: { running: false } });
     this.#deps.live.save(this.sessionId);
     const outcome = response?.stopReason === "cancelled" ? "cancelled" : response ? "done" : "error";
-    this.#deps.live.status(this.sessionId, "running", false, outcome);
+    const reply = closingWords(this.#deps.live.get(this.sessionId).transcript.messages.at(-1));
+    this.#deps.live.status(this.sessionId, "running", false, { outcome, reply });
     if (this.onIdle) queueMicrotask(this.onIdle);
     turn.ended.resolve();
     return turn.compactSummary === undefined ? {} : { compactSummary: turn.compactSummary };

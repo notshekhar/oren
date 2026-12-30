@@ -58,6 +58,13 @@ export interface LiveSessionsOptions {
  */
 export type SessionChange = "running" | "prompted" | "created" | "renamed" | "archived" | "deleted" | "updated" | "state";
 
+/** How a turn ended: whether it is worth telling the person, and with what. */
+export interface TurnEnding {
+  readonly outcome: "done" | "cancelled" | "error";
+  /** What the agent said last (closingWords.ts); empty when it said nothing. */
+  readonly reply: string;
+}
+
 /** Sends a notification to every window. */
 export type Broadcast = (method: string, params: unknown) => void;
 
@@ -99,13 +106,12 @@ export class LiveSessions {
     this.#scheduleSave(live);
   }
 
-  /** `outcome` says how a turn ended: whether it is worth telling the person. */
-  status(id: string, change: SessionChange, running?: boolean, outcome?: "done" | "cancelled" | "error"): void {
+  status(id: string, change: SessionChange, running?: boolean, ended?: TurnEnding): void {
     this.#broadcast("session.status", {
       sessionId: id,
       change,
       ...(running === undefined ? {} : { running }),
-      ...(outcome ? { outcome } : {}),
+      ...ended,
     });
   }
 

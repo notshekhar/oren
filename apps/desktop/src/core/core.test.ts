@@ -37,6 +37,7 @@ describe("OrenCore", () => {
     ]);
     const seqs = notes.filter((n) => n.method === "session.event").map((n) => (n.params as { seq: number }).seq);
     expect(seqs).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+    expect(notes.findLast((n) => n.method === "session.status")?.params).toEqual({ sessionId: id, change: "running", running: false, outcome: "done", reply: "Hi there." });
     expect(agents[0]?.calls).toEqual(["newSession", "set model=haiku", "prompt acp-1"]);
 
     const view = (await core.call("session.messages", { sessionId: id })) as { messages: TranscriptMessage[]; seq: number; name: string; model: string };

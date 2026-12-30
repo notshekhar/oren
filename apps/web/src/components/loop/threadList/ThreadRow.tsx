@@ -1,6 +1,7 @@
 /**
  * One thread: its title, the agents that worked in it, and one mark — with a
- * second line only while an agent works, asks, or has helpers with news.
+ * second line only while an agent works, asks, has helpers with news, or has
+ * answered and you haven't read it.
  */
 import { Link } from "@tanstack/react-router";
 import { scopedThreadKey, scopeThreadRef } from "@loop/runtime/environment";
@@ -196,6 +197,7 @@ export const ThreadRow = memo(
             news={news ? <HelperNews failures={failures} helpers={news} /> : null}
             helpersBusy={helpers.some((helper) => helper.state !== "done" && !isBranch(helper))}
             row={row}
+            unseen={facts.unseen}
           />
         </span>
       </Link>

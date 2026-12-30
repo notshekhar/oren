@@ -1,15 +1,20 @@
 import { useEffect, useState } from "react";
 
-/** `on`, and still true for `ms` after it turns off: what just ended stays readable for a moment. */
-export function useLinger(on: boolean, ms: number): boolean {
-  const [lingering, setLingering] = useState(on);
+/** `value`, and for `ms` after it turns null the last one it was: what just went stays readable for a moment. */
+export function useLingering<T extends string | true>(value: T | null, ms: number): T | null {
+  const [last, setLast] = useState(value);
   useEffect(() => {
-    if (on) {
-      setLingering(true);
+    if (value !== null) {
+      setLast(value);
       return;
     }
-    const timer = setTimeout(() => setLingering(false), ms);
+    const timer = setTimeout(() => setLast(null), ms);
     return () => clearTimeout(timer);
-  }, [ms, on]);
-  return on || lingering;
+  }, [ms, value]);
+  return value ?? last;
+}
+
+/** `on`, and still true for `ms` after it turns off. */
+export function useLinger(on: boolean, ms: number): boolean {
+  return useLingering(on ? true : null, ms) !== null;
 }
