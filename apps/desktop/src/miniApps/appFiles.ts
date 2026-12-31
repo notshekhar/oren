@@ -10,9 +10,6 @@ import type { AppPictures } from "@oren/genui/app";
 
 import { SERVER_FILE } from "./appCode.js";
 
-/** Windows lets go of an app's files a moment after its process is gone. */
-const UNTIL_LET_GO = { maxRetries: 10, retryDelay: 100 };
-
 export const PAGE_FILE = "page/index.html";
 /** All of an app's code and pictures together. */
 const MAX_BYTES = 20 * 1024 * 1024;
@@ -84,10 +81,10 @@ export class AppFiles {
   async takeCodeFrom(draft: AppFiles): Promise<void> {
     await mkdir(dirname(this.database), { recursive: true });
     const before = `${this.code}.old`;
-    await rm(before, { recursive: true, force: true, ...UNTIL_LET_GO });
+    await rm(before, { recursive: true, force: true });
     if (await exists(this.code)) await rename(this.code, before);
     await rename(draft.code, this.code);
-    await rm(before, { recursive: true, force: true, ...UNTIL_LET_GO });
+    await rm(before, { recursive: true, force: true });
   }
 
   async takePicturesFrom(draft: AppFiles): Promise<void> {
@@ -95,7 +92,7 @@ export class AppFiles {
   }
 
   delete(): Promise<void> {
-    return rm(this.root, { recursive: true, force: true, ...UNTIL_LET_GO });
+    return rm(this.root, { recursive: true, force: true });
   }
 }
 

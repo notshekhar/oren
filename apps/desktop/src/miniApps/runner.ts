@@ -30,6 +30,8 @@ export class AppRunner {
   readonly #changed: (id: string) => void;
   readonly #idleMs: number;
   readonly #running = new Map<string, Running>();
+  /** When the process each app last had is gone. */
+  readonly #ended = new Map<string, Promise<void>>();
   readonly #status = new Map<string, AppStatus>();
   readonly #logs = new Map<string, AppLogLine[]>();
 
@@ -70,11 +72,14 @@ export class AppRunner {
     }
   }
 
+  /** Resolves once its process is gone, also one that was ended for failing: until then Windows deletes none of its files. */
   async stop(id: string): Promise<void> {
     const running = this.#running.get(id);
-    if (!running) return;
-    this.#leave(id, running);
-    await running.process.stop();
+    if (running) {
+      this.#leave(id, running);
+      await running.process.stop();
+    }
+    await this.#ended.get(id);
   }
 
   /** Stops an app and forgets how it did: a draft that is done with, or an app whose code was replaced. */
@@ -82,6 +87,7 @@ export class AppRunner {
     await this.stop(id);
     this.#status.delete(id);
     this.#logs.delete(id);
+    this.#ended.delete(id);
   }
 
   /** At quit there is no time to wait. SQLite undoes what was half done. */
@@ -109,6 +115,7 @@ export class AppRunner {
       idle: undefined,
     };
     this.#running.set(id, running);
+    this.#ended.set(id, process.ended);
     this.#become(id, { state: "starting", error: null });
     running.actions.then(
       () => this.#isCurrent(id, running) && this.#become(id, { state: "running", error: null }),
