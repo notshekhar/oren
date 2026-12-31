@@ -23,6 +23,7 @@ import { loopWindow } from "./loop/transport";
 import { clientThreadIdFor } from "./loop/handlers/dispatch";
 import { environmentOfThread } from "./state/entities";
 import { installAppActivity } from "./lib/appActivity";
+import { installSteppedMotion } from "./lib/steppedMotion";
 import { guardEmbeddedPages } from "./lib/embeddedPages";
 
 // Electron loads the app from a file-backed shell, so hash history avoids path resolution issues.
@@ -31,6 +32,7 @@ const history = isElectron ? createHashHistory() : createBrowserHistory();
 const router = getRouter(history);
 
 installAppActivity();
+installSteppedMotion();
 
 if (ownsWindowChrome) {
   syncDocumentElectronPlatformClasses(navigator.platform);

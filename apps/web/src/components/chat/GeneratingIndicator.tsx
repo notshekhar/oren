@@ -4,8 +4,8 @@
  * Delta's look: a breathing block in the agent colour, a light band sweeping
  * the label, and a rotating verb so a long turn still reads as alive.
  *
- * Everything moves in CSS (`oren-breath`, `loop-gen-*` in index.css); React
- * only swaps the verb every few seconds. Reduced motion stills all of it.
+ * Everything moves in CSS (`oren-breath`, `loop-gen-*` in index.css), on one
+ * slow clock (lib/steppedMotion.ts); React only swaps the verb every few seconds. Reduced motion stills all of it.
  */
 import { useEffect, useState, type ReactNode } from "react";
 

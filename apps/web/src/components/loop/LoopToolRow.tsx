@@ -88,7 +88,7 @@ function ToolIcon({ name, state }: { name: string; state: ToolState }) {
           : "text-muted-foreground/80",
   );
   if (state === "running")
-    return <CircleDashedIcon aria-hidden className={cn(className, "animate-spin")} />;
+    return <CircleDashedIcon aria-hidden className={cn(className, "loop-running-ring")} />;
   if (state === "error") return <CircleAlertIcon aria-hidden className={className} />;
   switch (name) {
     case "bash":

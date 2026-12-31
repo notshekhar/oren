@@ -128,8 +128,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-new(loop-mob
 @theme inline {
   --color-zinc-25: oklch(99.2% 0 0);
   --animate-skeleton: skeleton 2s -1s infinite linear;
-  /* Duty-cycled indicator animations: long holds with stepped ramps, so the
-     compositor updates discrete frames instead of every vsync. */
+  /* Moved ten times a second, not on every frame: lib/steppedMotion.ts. */
   --animate-status-pulse: status-pulse 2s infinite;
   --animate-status-ping: status-ping 2s infinite;
   --animate-sidebar-working-text: sidebar-working-text 3.4s infinite;
@@ -2169,8 +2168,8 @@ label:has(> select#reasoning-effort) select {
   background-size: 250% 100%;
   -webkit-background-clip: text;
   background-clip: text;
-  /* Stepped for the same reason as the comet: ~10fps of repaint, not 120. */
-  animation: loop-gen-shimmer 2.4s steps(24) infinite;
+  /* Moved on a slow clock of its own: lib/steppedMotion.ts. */
+  animation: loop-gen-shimmer 2.4s linear infinite;
 }
 
 @keyframes loop-gen-shimmer {
@@ -2185,7 +2184,19 @@ label:has(> select#reasoning-effort) select {
 .loop-gen-verb {
   animation:
     loop-gen-verb-in 320ms cubic-bezier(0.2, 0.9, 0.3, 1.2),
-    loop-gen-shimmer 2.4s steps(24) infinite;
+    loop-gen-shimmer 2.4s linear infinite;
+}
+
+/* A running tool. Two seconds a turn: at one, a step of the slow clock is most
+   of the way from a dash to the next, and the ring seems to turn backwards. */
+.loop-running-ring {
+  animation: loop-running-ring 2s linear infinite;
+}
+
+@keyframes loop-running-ring {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 @keyframes loop-gen-verb-in {
@@ -2203,6 +2214,7 @@ label:has(> select#reasoning-effort) select {
 
 @media (prefers-reduced-motion: reduce) {
   .oren-breath,
+  .loop-running-ring,
   .loop-gen-verb {
     animation: none;
   }
@@ -2222,6 +2234,8 @@ label:has(> select#reasoning-effort) select {
  */
 :root[data-window-hidden]
   :is(
+    .oren-breath,
+    .loop-running-ring,
     .loop-gen-shimmer,
     .loop-gen-verb,
     .ultrathink-chroma,
