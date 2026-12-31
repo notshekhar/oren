@@ -1,12 +1,27 @@
 <p align="center"><img src="branding/icon-512.png" width="128" alt="oren"></p>
 
-# oren
+<h1 align="center">oren</h1>
 
-A desktop app for Claude Code, Codex and any ACP agent.
+<p align="center">Claude Code, Codex and all your other coding agents in one app.<br>macOS, Windows and Linux.</p>
 
-oren brings no model and no tools of its own. Each agent brings its own tools,
-login and models; oren gives them one window, keeps their threads, and shows
-what they did and what it cost.
+<p align="center"><a href="#install">Install</a> · <a href="#what-it-does">What it does</a> · <a href="#keys">Keys</a> · <a href="#develop">Develop</a></p>
+
+<p align="center"><img src="branding/readme/oren.webp" width="900" alt="Asked for an app that counts tea, the agent makes one. It opens beside the chat. Told about three cups, the agent writes them down in it, and the app shows them at once."></p>
+
+<p align="center"><em>Ask for a small app, and it opens beside the chat. Then you and your agents both use it.</em></p>
+
+oren brings no model of its own. Each agent brings its own tools, login and
+models; oren gives them one window, keeps their threads, and shows what they
+did and what it cost.
+
+<p align="center"><picture><source media="(prefers-color-scheme: light)" srcset="branding/readme/window-light.webp"><img src="branding/readme/window-dark.webp" width="900" alt="oren's window: threads of several agents in the sidebar, one of them open with its changes"></picture></p>
+
+<table>
+<tr>
+<td width="50%" valign="top"><picture><source media="(prefers-color-scheme: light)" srcset="branding/readme/switch-light.webp"><img src="branding/readme/switch-dark.webp" width="430" alt="The model picker open over a chat whose usage limit is reached, with Codex's models"></picture><br><b>Out of usage? Carry on with another agent.</b> It gets the thread so far.</td>
+<td width="50%" valign="top"><picture><source media="(prefers-color-scheme: light)" srcset="branding/readme/subthreads-light.webp"><img src="branding/readme/subthreads-dark.webp" width="430" alt="Three subthreads of one chat, two of them asking a question that is answered from the footer"></picture><br><b>Agents hand out work to each other.</b> You answer their questions in one place.</td>
+</tr>
+</table>
 
 ## Install
 
@@ -42,12 +57,12 @@ curl -fsSL https://raw.githubusercontent.com/notshekhar/oren/main/install.sh | b
 Builds: `darwin-arm64`, `darwin-x64`, `linux-x64`, `linux-arm64`, `win32-x64`. The
 Mac app is not notarized; the installer clears macOS's quarantine flag so it opens.
 
-Claude Code and Codex come inside the app. You don't need Node or either CLI
-installed — sign in from **Settings → Agents**.
+You don't need Node, Claude Code or Codex installed: oren downloads each agent
+the first time you use it. Sign in from **Settings → Agents**.
 
 ## What it does
 
-- **Any ACP agent.** Claude Code and Codex are built in. Add more from the
+- **Any ACP agent.** Claude Code and Codex are there from the start. Add more from the
   [ACP registry](https://agentclientprotocol.com) in Settings → Agents;
   oren downloads them into `~/.oren/agents` and checks their checksums.
 - **loop**, when you have it installed: oren runs your own
@@ -71,14 +86,15 @@ installed — sign in from **Settings → Agents**.
 - **Paste or drop files** anywhere in the window: images go in inline, other
   files and folders as paths.
 - **oren's own MCP server**, given to every agent. Through it an agent can:
-  - draw live UI in its reply — charts, tables, stat tiles, forms — that
-    appears while it streams;
+  - show pages in its reply: charts, diagrams, comparisons, and forms whose
+    answers go back to it;
   - make artifacts (pages, documents, diagrams, code) that preview in the
     chat and open beside it; every thread in a folder shares them;
   - make mini apps: small tools with a page, a server and data of their own,
-    which you open beside the chat and find again under Apps (`⌘⌥O`);
-  - start subthreads on any model and effort of its own agent, which report
-    back when they finish (and can message their parent on the way);
+    which you open beside the chat and find again under Apps (`⌘⌥O`). Agents
+    use them too, and you can go back to an older version;
+  - start subthreads on any agent, model and effort, which report back when
+    they finish (and can message their parent on the way);
   - read and change oren's settings.
 - **API collections**, kept as files in your project, in the right panel.
   Send HTTP, GraphQL, SSE, WebSocket, Socket.IO and UDP requests, script and
@@ -93,8 +109,8 @@ installed — sign in from **Settings → Agents**.
   that machine: its chats, terminals, usage, databases and settings. Move a
   chat between machines from its right-click menu. Files you drop are copied
   to it, and chats you opened stay readable while it is off.
-- **Branch from any message**, pin threads to the top (right-click), and see
-  subthreads and branches nested under their parent in the sidebar.
+- **Branch from any message**, pin threads to the top (right-click), and find a
+  chat's subthreads and branches in its footer.
 
 ### Keys
 
@@ -124,7 +140,8 @@ Everything oren keeps lives in `~/.oren`:
 | Path               | What                                     |
 | ------------------ | ---------------------------------------- |
 | `~/.oren/oren.db`      | threads, messages, settings and costs    |
-| `~/.oren/agents/`    | agents added from the ACP registry       |
+| `~/.oren/agents/`    | the agents oren downloaded               |
+| `~/.oren/apps/`      | your mini apps and their data            |
 | `~/.oren/machines/`  | copies of threads run on other machines  |
 | `~/.oren/received/`  | files dropped here from other machines   |
 | `~/.oren/tailnet/`   | this machine's Tailscale sign-in         |
@@ -133,7 +150,7 @@ Uninstalling leaves `~/.oren` alone. Set `OREN_HOME` to use another folder.
 
 ## Develop
 
-Needs [Bun](https://bun.sh) 1.4.5 or newer, and [Go](https://go.dev/dl) for the built-in Tailscale.
+Needs [Bun](https://bun.sh) 1.5.0 or newer, and [Go](https://go.dev/dl) for the built-in Tailscale.
 
 ```
 bun install
@@ -177,7 +194,7 @@ git commit -am "Release vX.Y.Z: …"
 git tag vX.Y.Z && git push origin main vX.Y.Z
 ```
 
-The tag runs `.github/workflows/release.yml`: typecheck and tests, the four
+The tag runs `.github/workflows/release.yml`: typecheck and tests, the five
 builds (each checked to hold the target's binaries, not the build machine's),
 then a GitHub release with checksums that `install.sh` verifies.
 
@@ -186,3 +203,11 @@ then a GitHub release with checksums that `install.sh` verifies.
 The planet and the sky of the first launch are made from NASA's
 [Blue Marble](https://visibleearth.nasa.gov/collection/1484/blue-marble) and
 [Deep Star Maps 2020](https://svs.gsfc.nasa.gov/4851).
+
+oren's window began as a fork of [T3 Code](https://github.com/t3-tools/t3code)'s
+([notice](apps/web/NOTICE.md)).
+
+## License
+
+[MIT](LICENSE). The parts that come from others keep their own licenses, which
+are beside them. The agents' names and logos belong to their makers.
