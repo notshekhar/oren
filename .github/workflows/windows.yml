@@ -69,11 +69,13 @@ jobs:
             # What people get: installed the way they do it, in the PowerShell that
             # Windows comes with. Twice, so the second replaces an oren that runs.
             - name: Install
+              timeout-minutes: 10
               working-directory: apps/desktop/release
               shell: powershell
               run: ../../../scripts/try-windows-install.ps1
 
             - name: It works
+              timeout-minutes: 20
               working-directory: apps/desktop
               run: bun smoke.ts "$LOCALAPPDATA/Programs/oren/oren.exe" release/page.png
 

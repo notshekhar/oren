@@ -32,14 +32,21 @@ try {
     Start-Sleep 3
     $env:OREN_RELEASES = "http://localhost:$port"
     Get-Content -Raw $installer | Invoke-Expression
+    Write-Host 'installed; waiting for its window'
     Assert-Running 'after it was installed'
     Start-Sleep 10
     Save-Screen "$PWD\installed.png"
 
+    Write-Host 'updating it while it runs'
     # The way src/ipc/updates.ts runs it.
     $before = (Get-Process oren | Where-Object MainWindowHandle -ne 0).Id
-    $update = Start-Process ".\$file" -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/RELAUNCH=1' -Wait -PassThru
+    $update = Start-Process ".\$file" -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/RELAUNCH=1' -PassThru
+    # Not -Wait: that also waits for what the installer starts, which is oren.
+    # Reading the handle now is what keeps the exit code to be read afterwards.
+    $null = $update.Handle
+    if (-not $update.WaitForExit(180000)) { throw 'the update does not finish' }
     if ($update.ExitCode) { throw "the update stopped with $($update.ExitCode)" }
+    Write-Host 'updated; waiting for its window'
     Assert-Running 'after the update'
     if ($before -contains (Get-Process oren | Where-Object MainWindowHandle -ne 0 | Select-Object -First 1).Id) { throw 'the update did not start a new oren' }
     if (-not (Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\oren.lnk")) { throw 'it is not in the Start menu' }
