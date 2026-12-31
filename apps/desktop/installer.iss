@@ -43,6 +43,41 @@ begin
   Result := ExpandConstant('{param:RELAUNCH|0}') = '1';
 end;
 
+const
+  // An ended program is gone well within this; what still holds the file then is for the installer to report.
+  LetGoTries = 100;
+  LetGoPauseMs = 100;
+
+// Windows lets nobody write to a program's file while it runs.
+function IsLetGo(Path: String): Boolean;
+var
+  Stream: TFileStream;
+begin
+  Result := not FileExists(Path);
+  if Result then
+    Exit;
+  try
+    Stream := TFileStream.Create(Path, fmOpenReadWrite or fmShareExclusive);
+    Stream.Free;
+    Result := True;
+  except
+    Result := False;
+  end;
+end;
+
+// taskkill answers before the programs it ends have let go of their files.
+procedure WaitUntilLetGo(Path: String);
+var
+  Tries: Integer;
+begin
+  Tries := 0;
+  while (Tries < LetGoTries) and not IsLetGo(Path) do
+  begin
+    Sleep(LetGoPauseMs);
+    Tries := Tries + 1;
+  end;
+end;
+
 // Windows does not replace the files of a program that runs. The agents run as
 // oren.exe too. Without /T: this installer may itself be what oren started.
 procedure EndOren;
@@ -51,6 +86,8 @@ var
 begin
   Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM oren.exe', '', SW_HIDE, ewWaitUntilTerminated, Code);
   Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM oren-tailnet.exe', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  WaitUntilLetGo(ExpandConstant('{app}\oren.exe'));
+  WaitUntilLetGo(ExpandConstant('{app}\resources\app\dist\native\oren-tailnet.exe'));
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
