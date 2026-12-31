@@ -61,6 +61,27 @@ export function miniAppTools(apps: MiniApps): OrenTool[] {
       },
     },
     {
+      name: "app_run",
+      description:
+        "Use one of the person's mini apps for them: do an action it has, on its real data, as its page would. An app that is open shows the change at once. " +
+        "Without an action it answers with the actions it has and their inputs, so ask that first.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          id: APP_ID,
+          action: { type: "string", description: "The action to do. Leave it out to see which there are." },
+          input: { type: "object", description: "What the action takes." },
+        },
+        required: ["id"],
+      },
+      run: async (args) => {
+        const id = requireString(args, "id");
+        const action = optionalString(args, "action");
+        if (!action) return textResult(JSON.stringify({ name: apps.get(id).name, actions: await apps.start(id) }, null, 2));
+        return textResult(await apps.call(id, action, JSON.stringify(args["input"] ?? {})));
+      },
+    },
+    {
       name: "app_list",
       description: "The person's mini apps, the last changed first: id, name, what each is for, the project it belongs to, and whether it runs.",
       inputSchema: { type: "object", properties: {} },

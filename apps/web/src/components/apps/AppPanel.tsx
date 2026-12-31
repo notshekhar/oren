@@ -13,11 +13,12 @@ import { Button } from "../ui/button";
 import { Centered } from "../workbench/Centered";
 import { AppFrame } from "./AppFrame";
 import { AppIcon, appTint } from "./AppIcon";
+import { AppMenu } from "./AppMenu";
 
 type AppSurface = Extract<RightPanelSurface, { kind: "app" }>;
 
-/** The page has loaded but not drawn what it reads first. */
-const FIRST_DRAW_MS = 150;
+/** A page still waiting for its first answer by now is shown as it is. */
+const FIRST_DRAW_MS = 1_000;
 
 /** The app's icon, until its page has something to show. A page that is quick is there before the icon is. */
 function Splash({ app, isOver }: { readonly app: MiniApp; readonly isOver: boolean }) {
@@ -38,25 +39,38 @@ function Splash({ app, isOver }: { readonly app: MiniApp; readonly isOver: boole
   );
 }
 
-function LivePage({ app, threadRef }: { readonly app: MiniApp; readonly threadRef: ScopedThreadRef | null }) {
+function LivePage({ app, opening, threadRef }: { readonly app: MiniApp; readonly opening: string; readonly threadRef: ScopedThreadRef | null }) {
+  const environmentId = threadRef?.environmentId ?? null;
   const [isLoaded, setIsLoaded] = useState(false);
   const [isDrawn, setIsDrawn] = useState(false);
+  const [isLate, setIsLate] = useState(false);
   const onLink = useOpenLink(threadRef);
 
   // Without its server the page has only its empty self to show. Once shown it stays, whatever the server does.
-  const canDraw = isLoaded && app.state === "running";
+  const isRunning = app.state === "running";
+  const [isShown, setIsShown] = useState(false);
+  if (!isShown && isRunning && (isDrawn || isLate)) setIsShown(true);
+  const canDraw = isLoaded && isRunning;
   useEffect(() => {
     if (!canDraw) return;
-    const timer = setTimeout(() => setIsDrawn(true), FIRST_DRAW_MS);
+    const timer = setTimeout(() => setIsLate(true), FIRST_DRAW_MS);
     return () => clearTimeout(timer);
   }, [canDraw]);
 
   return (
     <div className="relative min-h-0 flex-1 overflow-hidden">
-      <div className={cn("absolute inset-0 transition-[opacity,scale] duration-300 ease-out motion-reduce:transition-none", !isDrawn && "scale-[0.97] opacity-0")}>
-        <AppFrame onLink={onLink} onLoad={() => setIsLoaded(true)} title={app.name} url={appVersionUrl(app, threadRef?.environmentId ?? null)} />
+      <div className={cn("absolute inset-0 transition-[opacity,scale] duration-300 ease-out motion-reduce:transition-none", !isShown && "scale-[0.97] opacity-0")}>
+        <AppFrame
+          appId={app.id}
+          environmentId={environmentId}
+          onDrawn={() => setIsDrawn(true)}
+          onLink={onLink}
+          onLoad={() => setIsLoaded(true)}
+          title={app.name}
+          url={appVersionUrl(app, environmentId, opening)}
+        />
       </div>
-      <Splash app={app} isOver={isDrawn} />
+      <Splash app={app} isOver={isShown} />
     </div>
   );
 }
@@ -112,7 +126,10 @@ function useSyncTab(threadRef: ScopedThreadRef | null, surface: AppSurface, app:
 
 export function AppPanel({ surface, threadRef }: { readonly surface: AppSurface; readonly threadRef: ScopedThreadRef | null }) {
   const environmentId = threadRef?.environmentId ?? null;
-  const { app, error, start, readLog } = useMiniApp(surface.resourceId, environmentId);
+  const live = useMiniApp(surface.resourceId, environmentId);
+  const { app, error, start, readLog } = live;
+  // Every page of this one opening goes on where the one before was.
+  const [opening] = useState(() => crypto.randomUUID());
   const [showsLog, setShowsLog] = useState(false);
   const [reloads, setReloads] = useState(0);
   useSyncTab(threadRef, surface, app);
@@ -140,13 +157,19 @@ export function AppPanel({ surface, threadRef }: { readonly surface: AppSurface;
         <Button aria-label="Reload" onClick={() => setReloads(reloads + 1)} size="icon-xs" title="Reload" variant="ghost">
           <RotateCwIcon className="size-3.5" />
         </Button>
+        <AppMenu
+          app={app}
+          environmentId={environmentId}
+          live={live}
+          onDeleted={() => threadRef && useRightPanelStore.getState().closeSurface(threadRef, surface.id)}
+        />
       </div>
       {showsLog ? (
         <AppLog readLog={readLog} />
       ) : app.state === "failed" ? (
         <FailedApp app={app} onRestart={start} />
       ) : (
-        <LivePage app={app} key={`${app.version}-${reloads}`} threadRef={threadRef} />
+        <LivePage app={app} key={`${app.version}-${reloads}`} opening={opening} threadRef={threadRef} />
       )}
     </div>
   );

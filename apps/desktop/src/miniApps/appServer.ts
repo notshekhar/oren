@@ -7,7 +7,8 @@ import { extname } from "node:path";
 
 import { APP_CALL_PATH, appOfHost } from "@oren/genui/app";
 
-import { APP_HEADERS, appDocument, CALL_TYPE } from "./appDocument.js";
+import { APP_HEADERS, appDocument } from "./appDocument.js";
+import { CALL_TYPE } from "./appPageScript.js";
 import { bytesOf, type MachineSource, type SourceOn } from "../machines/source.js";
 
 const TYPES: Readonly<Record<string, string>> = {
@@ -39,8 +40,8 @@ export function answerAppRequest(sourceOn: SourceOn, request: Request): Promise<
 async function answerCall(machine: MachineSource, id: string, request: Request): Promise<Response> {
   try {
     if (request.method !== "POST" || request.headers.get("content-type") !== CALL_TYPE) throw new Error("Only the app's own page can use its actions.");
-    const { action, input } = (await request.json()) as { action: string; input: unknown };
-    const value = await ask(machine, "app.call", { id, action: String(action), input: JSON.stringify(input) });
+    const { action, input, page } = (await request.json()) as { action: string; input: unknown; page?: unknown };
+    const value = await ask(machine, "app.call", { id, action: String(action), input: JSON.stringify(input), page: String(page ?? "") });
     return new Response(`{"value":${value}}`, { headers: APP_HEADERS });
   } catch (error) {
     return Response.json({ error: error instanceof Error ? error.message : String(error) }, { headers: APP_HEADERS });

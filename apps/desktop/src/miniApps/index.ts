@@ -2,16 +2,17 @@
  * Mini apps (docs: mini-apps): small tools an agent makes and the person
  * keeps. Each is a page, a `server.ts` with actions, and its own database.
  */
-import { rm, writeFile } from "node:fs/promises";
+import { rename, rm, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 
-import { APP_COLORS, APP_ICONS, appPageUrl, type AppLogLine, type MiniApp } from "@oren/genui/app";
+import { APP_COLORS, APP_ICONS, appPageUrl, type AppDataChange, type AppLogLine, type AppVersion, type MiniApp } from "@oren/genui/app";
 
 import type { MiniAppRow, MiniApps as MiniAppStore } from "../store/index.js";
 import type { MiniAppFace } from "../store/miniApps.js";
 import { AppFiles, changedCode, type AppCode, type CodeChange } from "./appFiles.js";
 import type { AppRuntime } from "./appProcess.js";
+import { AppVersions } from "./appVersions.js";
 import type { AppAction } from "./appCode.js";
 import { AppRunner, describeAppError } from "./runner.js";
 
@@ -30,6 +31,10 @@ export interface MiniAppsOptions {
   readonly runtime: AppRuntime;
   readonly preview: AppPreview;
   readonly changed: (app: MiniApp) => void;
+  readonly dataChanged: (change: AppDataChange) => void;
+  readonly deleted: (id: string) => void;
+  /** Puts a folder in the system's trash. */
+  readonly trash: (path: string) => Promise<void>;
   readonly idleMs?: number | undefined;
 }
 
@@ -59,6 +64,18 @@ export interface SaveOutcome {
   readonly shots: readonly AppShot[];
 }
 
+/** What takes the app's place, once it was tried. */
+interface NextApp {
+  /** Null for a new app. */
+  readonly current: MiniAppRow | null;
+  readonly sessionId: string | null;
+  readonly face: MiniAppFace;
+  readonly code: AppCode;
+  readonly tries: readonly ActionTry[];
+  /** Not a version the app had before. */
+  readonly isNewCode: boolean;
+}
+
 const DRAFTS = "drafts";
 
 export class MiniApps {
@@ -66,7 +83,7 @@ export class MiniApps {
   readonly #runner: AppRunner;
   /** Drafts being tried, by the id their page is served under. */
   readonly #drafts = new Map<string, AppFiles>();
-  /** One save at a time: two of one app would each undo the other. */
+  /** One change at a time: two of one app would each undo the other. */
   #saving: Promise<unknown> = Promise.resolve();
 
   constructor(options: MiniAppsOptions) {
@@ -95,19 +112,64 @@ export class MiniApps {
     return this.#runner.start(id, this.#filesOf(id));
   }
 
-  /** Does an action. `input` and the answer are JSON. */
-  async call(id: string, action: string, input: string): Promise<string> {
-    return this.#runner.call(id, this.#filesOf(id), action, input);
+  /** Does an action, for one of the app's pages or an agent. `input` and the answer are JSON. */
+  async call(id: string, action: string, input: string, page: string | null = null): Promise<string> {
+    const { answer, wrote } = await this.#runner.call(id, this.#filesOf(id), action, input);
+    if (wrote && !this.#drafts.has(id)) this.#options.dataChanged({ id, page });
+    return answer;
+  }
+
+  /** The versions it had before, the last one first. */
+  async versions(id: string): Promise<readonly AppVersion[]> {
+    return new AppVersions(this.#files(this.#row(id).id)).list();
   }
 
   async pageFile(id: string, path: string): Promise<Buffer | null> {
     return this.#filesOf(id).readPageFile(path);
   }
 
-  save(draft: AppDraft): Promise<SaveOutcome> {
-    const saved = this.#saving.then(() => this.#save(draft));
-    this.#saving = saved.catch(() => undefined);
-    return saved;
+  /**
+   * The new code is tried first, away from the app: on a copy of its data, in
+   * a window nobody sees. Only code that starts, does what was tried and
+   * draws without errors takes the app's place.
+   */
+  save({ id, sessionId, face, files, tries }: AppDraft): Promise<SaveOutcome> {
+    return this.#inTurn(async () => {
+      const current = id === undefined ? null : this.#row(id);
+      const code = changedCode(current ? await this.#files(current.id).readCode() : {}, files);
+      return this.#replace({ current, sessionId, face: faceOf(face, current), code, tries, isNewCode: true });
+    });
+  }
+
+  /** Goes back to a version it had, on the data it has now. That is tried first as well, and today's version is kept like any other. */
+  restore(id: string, version: number): Promise<MiniApp> {
+    return this.#inTurn(async () => {
+      const current = this.#row(id);
+      const { face, files } = await new AppVersions(this.#files(id)).read(version);
+      const { app, problem } = await this.#replace({ current, sessionId: current.sessionId, face, code: await files.readCode(), tries: [], isNewCode: false });
+      if (!app) throw new Error(`Version ${version} doesn't work with the data the app has now. ${problem}`);
+      return app;
+    });
+  }
+
+  /** Puts the app in the system's trash, its data too. */
+  delete(id: string): Promise<void> {
+    return this.#inTurn(async () => {
+      const { name } = this.#row(id);
+      const { root } = this.#files(id);
+      await this.#runner.forget(id);
+      // By its name, or nobody would know it among what else is there.
+      const named = join(this.#options.root, `${name.replace(/[^\p{L}\p{N} _-]/gu, "").trim() || "App"} (oren app ${id.slice(0, 8)})`);
+      await rename(root, named);
+      try {
+        await this.#options.trash(named);
+      } catch (error) {
+        await rename(named, root);
+        throw error;
+      }
+      this.#options.store.delete(id);
+      this.#options.deleted(id);
+    });
   }
 
   /** What an oren that ended mid-save left. Only for the one oren that runs in this folder. */
@@ -119,17 +181,16 @@ export class MiniApps {
     this.#runner.killAll();
   }
 
-  /**
-   * The new code is tried first, away from the app: on a copy of its data, in
-   * a window nobody sees. Only code that starts, does what was tried and
-   * draws without errors takes the app's place.
-   */
-  async #save({ id, sessionId, face, files, tries }: AppDraft): Promise<SaveOutcome> {
-    const current = id === undefined ? null : this.#row(id);
+  /** One change of an app after the other. */
+  #inTurn<T>(change: () => Promise<T>): Promise<T> {
+    const done = this.#saving.then(change);
+    this.#saving = done.catch(() => undefined);
+    return done;
+  }
+
+  async #replace({ current, sessionId, face, code, tries, isNewCode }: NextApp): Promise<SaveOutcome> {
     const appId = current?.id ?? randomUUID();
     const target = this.#files(appId);
-    const nextFace = faceOf(face, current);
-    const code = changedCode(current ? await target.readCode() : {}, files);
     // Its data is copied next, and a file being written to can't be.
     await this.#runner.stop(appId);
 
@@ -139,13 +200,14 @@ export class MiniApps {
     try {
       await draft.writeCode(code);
       await draft.copyDataFrom(target);
-      const tried = await this.#try(draftId, draft, tries);
+      const tried = await this.#try(draftId, draft, tries, isNewCode);
       if (tried.problem !== null) return { ...tried, app: null };
+      if (current) await new AppVersions(target).keep(target, current);
       await target.takeCodeFrom(draft);
       // Used while the draft was tried, it runs again, on the old code.
       await this.#runner.forget(appId);
       await target.takePicturesFrom(draft);
-      const app = this.#seen(this.#options.store.save(appId, sessionId, nextFace));
+      const app = this.#seen(this.#options.store.save(appId, sessionId, face));
       this.#options.changed(app);
       return { ...tried, app };
     } finally {
@@ -155,14 +217,14 @@ export class MiniApps {
     }
   }
 
-  async #try(id: string, files: AppFiles, tries: readonly ActionTry[]): Promise<Omit<SaveOutcome, "app">> {
+  async #try(id: string, files: AppFiles, tries: readonly ActionTry[], isNewCode: boolean): Promise<Omit<SaveOutcome, "app">> {
     const answers: { action: string; answer: string }[] = [];
     let actions: readonly AppAction[] = [];
     let shots: readonly AppShot[] = [];
     let problem: string | null = null;
     try {
-      actions = await this.#runner.start(id, files);
-      for (const { action, input } of tries) answers.push({ action, answer: await this.#runner.call(id, files, action, JSON.stringify(input ?? {})) });
+      actions = await this.#runner.start(id, files, isNewCode);
+      for (const { action, input } of tries) answers.push({ action, answer: (await this.#runner.call(id, files, action, JSON.stringify(input ?? {}))).answer });
       shots = await Promise.all((["light", "dark"] as const).map((theme) => this.#picture(id, files, theme)));
       const errors = shots[0]!.console.filter(({ level }) => level === "error");
       if (errors.length > 0) problem = `The page has errors:\n${errors.map(({ text }) => text).join("\n")}`;

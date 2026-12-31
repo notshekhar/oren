@@ -58,6 +58,11 @@ export function rendererEvent({ method, params }: { method: string; params: unkn
     // A mini app was made or changed, or started, stopped or failed.
     case "app.changed":
       return news("app", params);
+    // An agent, or another window, did something with an app's data: its open page follows.
+    case "app.data":
+      return news("app-data", params);
+    case "app.deleted":
+      return news("app-deleted", params);
     // A scheduled task or workflow changed: Settings and the Workflows page re-read.
     case "automation.changed":
       return news("automation", params);

@@ -7,7 +7,8 @@ import type { EnvironmentId } from "@loop/contracts";
 import { memo } from "react";
 
 import { API_COLLECTIONS_TOOL, ApiCollectionsToolRow } from "./ApiCollectionsToolRow";
-import { APP_SAVE_TOOL } from "../apps/appToolCall";
+import { AppRunRow } from "../apps/AppRunRow";
+import { APP_RUN_TOOL, APP_SAVE_TOOL } from "../apps/appToolCall";
 import { AppToolRow } from "../apps/AppToolRow";
 import { ArtifactCard, ArtifactPendingCard } from "./ArtifactCard";
 import { ArtifactChipsRow } from "./ArtifactChips";
@@ -31,7 +32,8 @@ export function isOrenSurfaceTool(toolName: string): boolean {
     isDatabaseTool(toolName) ||
     toolName === API_COLLECTIONS_TOOL ||
     toolName === HTML_RENDER_TOOL ||
-    toolName === APP_SAVE_TOOL
+    toolName === APP_SAVE_TOOL ||
+    toolName === APP_RUN_TOOL
   );
 }
 
@@ -60,5 +62,6 @@ export const OrenToolRow = memo(function OrenToolRow({
   if (tool.name === API_COLLECTIONS_TOOL) return <ApiCollectionsToolRow tool={tool} />;
   if (tool.name === HTML_RENDER_TOOL) return <PageToolRow environmentId={environmentId} tool={tool} />;
   if (tool.name === APP_SAVE_TOOL) return <AppToolRow tool={tool} />;
+  if (tool.name === APP_RUN_TOOL) return <AppRunRow tool={tool} />;
   return <ArtifactWriteRow tool={tool} />;
 });

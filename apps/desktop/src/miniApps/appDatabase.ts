@@ -39,13 +39,19 @@ export class AppDatabase {
     }
   }
 
+  /** Goes up with every row that is written. */
+  get writes(): number {
+    return (this.#db.prepare("SELECT total_changes() AS count").get() as { count: number }).count;
+  }
+
   /**
    * Each step runs once in the data's life, in order. A step that has run
-   * can't change after the fact: the data would not follow.
+   * can't change after the fact: the data would not follow. `isOlder`: the
+   * code may be from before the last steps, which then stay as they are.
    */
-  migrate(steps: readonly string[]): void {
+  migrate(steps: readonly string[], { isOlder }: { readonly isOlder: boolean }): void {
     const done = this.#db.prepare(`SELECT sql FROM ${STEPS_TABLE} ORDER BY step`).all() as { sql: string }[];
-    const changed = done.findIndex(({ sql }, index) => steps[index] === undefined || squeezed(steps[index]) !== squeezed(sql));
+    const changed = done.findIndex(({ sql }, index) => (steps[index] === undefined ? !isOlder : squeezed(steps[index]) !== squeezed(sql)));
     if (changed >= 0) {
       throw new Error(
         `Step ${changed + 1} of schema has already run on the saved data, so it can't be changed or removed. ` +

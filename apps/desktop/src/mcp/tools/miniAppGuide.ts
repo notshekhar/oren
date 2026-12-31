@@ -24,7 +24,7 @@ const EXAMPLE_SERVER = `export default {
 const SERVER_RULES =
   `server.ts, for example:\n${EXAMPLE_SERVER}\n` +
   "- schema: SQLite statements that each run once in the data's life, in order. Never edit one that has been saved; add another at the end (ALTER TABLE …).\n" +
-  "- actions: everything the page does with data. Each says what it is for and its input fields: { type, enum?, optional? }, required unless optional. " +
+  "- actions: everything the page does with data. Agents use them too, with app_run, so each says what it is for and its input fields: { type, enum?, optional? }, required unless optional. " +
   "An action's writes are saved together, or not at all if it throws. Return plain JSON.\n" +
   "- db.all(sql, values) gives rows, db.get one row or null, db.run { changes, lastInsertRowid }. They answer at once, without await.\n" +
   "- It runs in a sealed box: no network, files, timers, npm packages, Node or Intl. It has db, console, Date and crypto.randomUUID(), and can import its own .ts files. " +
@@ -33,6 +33,8 @@ const SERVER_RULES =
 const PAGE_RULES =
   "page/index.html is a normal page, and can load other files in page/ by relative path (plain .js and .css; nothing compiles them). " +
   "`await oren.call(\"add_drink\", { kind: \"water\" })` does an action and gives its answer, or throws its error. It has no network. " +
+  "`oren.onChange(() => …)` calls you when the data was changed by somebody else, an agent or another window, and not by this page's own calls: read again and redraw what differs. " +
+  "Without it the whole page is loaded again then. " +
   "Don't use localStorage for data, or alert, confirm, prompt and downloads, which do nothing here: ask inside the page.";
 
 const LOOK_RULES =

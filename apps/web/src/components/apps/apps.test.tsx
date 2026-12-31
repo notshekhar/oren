@@ -6,6 +6,7 @@ import { EnvironmentId, ThreadId } from "@loop/contracts";
 import { migratePersistedRightPanelState, selectActiveRightPanelSurface, useRightPanelStore } from "~/rightPanelStore";
 import type { MiniApp } from "@oren/genui/app";
 import { withApp } from "../../loop/miniApps";
+import { actionLabel } from "./AppRunRow";
 import { savedAppOf } from "./appToolCall";
 
 const ID = "0b1c2d3e-0000-4000-8000-0123456789ab";
@@ -40,4 +41,8 @@ it("the list takes up a new app and a changed one, the last changed first", () =
   const app = (id: string, updatedAt: number, name = id) => ({ id, updatedAt, name }) as MiniApp;
   const apps = withApp(withApp([app("a", 2), app("b", 1)], app("c", 3)), app("b", 4, "Better b"));
   expect(apps.map(({ name }) => name)).toEqual(["Better b", "c", "a"]);
+});
+
+it("an action reads like words", () => {
+  expect(["add_drink", "addDrink", ""].map(actionLabel)).toEqual(["add drink", "add drink", "what it can do"]);
 });

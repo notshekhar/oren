@@ -1,5 +1,5 @@
 /**
- * Reading an `app_save` call: which app it saved. The tool's answer begins
+ * Reading the calls that make and use apps. For `app_save`, which app it saved. The tool's answer begins
  * with the app as JSON (desktop: mcp/tools/miniApps.ts), which each agent's
  * adapter hands on its own way — bare, fenced, or escaped inside more JSON.
  */
@@ -7,6 +7,7 @@ import { stringArg } from "../loop/orenToolParts";
 import type { LoopToolEntry } from "../loop/loopEntry";
 
 export const APP_SAVE_TOOL = "oren__app_save";
+export const APP_RUN_TOOL = "oren__app_run";
 
 const SAVED = /\{\\*"id\\*":\\*"([0-9a-f-]{36})\\*",.*?\\*"version\\*":(\d+)/;
 

@@ -41,8 +41,12 @@ export class MiniApps {
     return this.#db.prepare(`SELECT ${COLUMNS} FROM apps ORDER BY updated_at DESC`).all() as unknown as MiniAppRow[];
   }
 
+  delete(id: string): void {
+    this.#db.prepare("DELETE FROM apps WHERE id = ?").run(id);
+  }
+
   /** Adds an app to the thread's project, or puts a new version of one in place. */
-  save(id: string, sessionId: string, { name, about, icon, color }: MiniAppFace): MiniAppRow {
+  save(id: string, sessionId: string | null, { name, about, icon, color }: MiniAppFace): MiniAppRow {
     const at = this.#now();
     this.#db
       .prepare(

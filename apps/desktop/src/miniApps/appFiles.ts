@@ -77,14 +77,10 @@ export class AppFiles {
     }
   }
 
-  /** Puts a draft's code in place of this one's; the data stays. */
+  /** Moves a draft's code here, where there is none any more (appVersions.ts); the data stays. */
   async takeCodeFrom(draft: AppFiles): Promise<void> {
     await mkdir(dirname(this.database), { recursive: true });
-    const before = `${this.code}.old`;
-    await rm(before, { recursive: true, force: true });
-    if (await exists(this.code)) await rename(this.code, before);
     await rename(draft.code, this.code);
-    await rm(before, { recursive: true, force: true });
   }
 
   async takePicturesFrom(draft: AppFiles): Promise<void> {

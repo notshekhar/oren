@@ -3,13 +3,13 @@
  * Electron's own Node, which has the SQLite and the TypeScript it uses.
  */
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
-import { APP_CALL_PATH, appPageUrl, type MiniApp } from "@oren/genui/app";
+import { APP_CALL_PATH, appPageUrl, type AppDataChange, type MiniApp } from "@oren/genui/app";
 
 import { replyScript } from "../core/testing.js";
 import { miniAppHandlers } from "../core/handlers/miniApps.js";
@@ -63,8 +63,21 @@ function setup({ preview = drawn(), idleMs, actionTimeoutMs = 10_000 }: { previe
   const store = openStore(join(home, "oren.db"));
   store.sessions.create({ id: "thread-1", cwd: home, provider: "claude", model: "default" } as Parameters<typeof store.sessions.create>[0]);
   const seen: MiniApp[] = [];
+  const news: AppDataChange[] = [];
+  const deleted: string[] = [];
+  const trashed = join(home, "trashed");
   const open = () => {
-    const apps = new MiniApps({ root: join(home, "apps"), store: store.miniApps, runtime: { worker: join(bundle, "worker.cjs"), execPath: electron!, actionTimeoutMs }, preview, changed: (app) => seen.push(app), idleMs });
+    const apps = new MiniApps({
+      root: join(home, "apps"),
+      store: store.miniApps,
+      runtime: { worker: join(bundle, "worker.cjs"), execPath: electron!, actionTimeoutMs },
+      preview,
+      changed: (app) => seen.push(app),
+      dataChanged: (change) => news.push(change),
+      deleted: (id) => deleted.push(id),
+      trash: async (path) => renameSync(path, trashed),
+      idleMs,
+    });
     cleanups.unshift(() => apps.stop());
     return apps;
   };
@@ -72,7 +85,7 @@ function setup({ preview = drawn(), idleMs, actionTimeoutMs = 10_000 }: { previe
     store.db.close();
     rmSync(home, { recursive: true, force: true });
   });
-  return { home, store, seen, open, apps: open() };
+  return { home, store, seen, news, deleted, trashed, open, apps: open() };
 }
 
 const text = (files: Record<string, string>) => Object.fromEntries(Object.entries(files).map(([path, body]) => [path, Buffer.from(body)]));
@@ -235,6 +248,87 @@ describe.skipIf(!electron)("a mini app", () => {
   });
 });
 
+describe.skipIf(!electron)("an app's versions", () => {
+  const change = async (apps: MiniApps, id: string, name: string, files: Record<string, string>) => {
+    const { app, problem } = await apps.save({ id, sessionId: "thread-1", face: { name }, files: text(files), tries: [] });
+    if (!app) throw new Error(problem!);
+  };
+  const WITH_SIZE = SERVER.replace('NOT NULL)"]', 'NOT NULL)", "ALTER TABLE drinks ADD COLUMN size INTEGER DEFAULT 3"]');
+
+  test("the one before comes back on today's data, and so does the one it replaced", async () => {
+    const { apps } = setup();
+    const { id } = await make(apps);
+    await change(apps, id, "Drinks", { "server.ts": WITH_SIZE, "page/index.html": "<h1>Better</h1>" });
+    await ask(apps, id, "add", { kind: "coffee" });
+
+    // The older code lacks the last schema step; the data keeps what it did.
+    expect(await apps.restore(id, 1)).toMatchObject({ name: "Sips", version: 3 });
+    expect((await apps.pageFile(id, "index.html"))?.toString()).toBe(PAGE);
+    expect(await ask(apps, id, "all")).toEqual(["coffee"]);
+
+    const versions = await apps.versions(id);
+    expect(versions.map(({ version, name }) => [version, name])).toEqual([[2, "Drinks"], [1, "Sips"]]);
+    expect(existsSync(versions[0]!.pictures.light)).toBe(true);
+    await apps.restore(id, 2);
+    expect((await apps.pageFile(id, "index.html"))?.toString()).toBe("<h1>Better</h1>");
+    expect(await ask(apps, id, "all")).toEqual(["coffee"]);
+  });
+
+  test("one that doesn't work any more leaves the app as it is", async () => {
+    let console: AppShot["console"] = [];
+    const { apps } = setup({ preview: async () => ({ png: Buffer.from("png"), console }) });
+    const { id } = await make(apps);
+    await change(apps, id, "Drinks", { "page/index.html": "<h1>Better</h1>" });
+    console = [{ level: "error", text: "no such thing" }];
+    await expect(apps.restore(id, 1)).rejects.toThrow("no such thing");
+    await expect(apps.restore(id, 9)).rejects.toThrow("not kept");
+    expect(apps.get(id)).toMatchObject({ name: "Drinks", version: 2 });
+    expect(await apps.versions(id)).toHaveLength(1);
+  });
+
+  test("the last ten are kept", async () => {
+    const { apps } = setup();
+    const { id } = await make(apps);
+    for (let n = 2; n <= 12; n += 1) await change(apps, id, `Sips ${n}`, { "page/index.html": `<h1>${n}</h1>` });
+    expect((await apps.versions(id)).map(({ version }) => version)).toEqual([11, 10, 9, 8, 7, 6, 5, 4, 3, 2]);
+  });
+});
+
+describe.skipIf(!electron)("a deleted app", () => {
+  test("goes to the trash with its data, and stops", async () => {
+    const { apps, home, deleted, trashed } = setup();
+    const { id } = await make(apps);
+    await ask(apps, id, "add", { kind: "water" });
+    await apps.delete(id);
+    await allWorkersEnd();
+    expect(deleted).toEqual([id]);
+    expect(apps.list()).toEqual([]);
+    expect(existsSync(join(trashed, "data", "app.db"))).toBe(true);
+    expect(readdirSync(join(home, "apps"))).toEqual(["drafts"]);
+  });
+
+  test("stays, and works, when it can't be put there", async () => {
+    const { apps, deleted, trashed } = setup();
+    const { id } = await make(apps);
+    await ask(apps, id, "add", { kind: "water" });
+    mkdirSync(join(trashed, "full"), { recursive: true });
+    await expect(apps.delete(id)).rejects.toThrow();
+    expect(deleted).toEqual([]);
+    expect(await ask(apps, id, "all")).toEqual(["water"]);
+  });
+});
+
+test.skipIf(!electron)("an action that writes is news, with the page that did it; one that only reads, fails or is tried on a draft is not", async () => {
+  const { apps, news } = setup();
+  const { id } = await make(apps, SERVER, [{ action: "add", input: { kind: "coffee" } }]);
+  await ask(apps, id, "all");
+  await ask(apps, id, "addThenFail").catch(() => undefined);
+  expect(news).toEqual([]);
+  await ask(apps, id, "add", { kind: "water" });
+  await answerAppRequest(only(apps), new Request(`oren-app://${id}/.oren/call`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "add", input: { kind: "water" }, page: "p1" }) }));
+  expect(news).toEqual([{ id, page: null }, { id, page: "p1" }]);
+});
+
 describe.skipIf(!electron)("the box", () => {
   /** An app whose `out` action runs `code` and gives back what it came to. */
   async function boxed(options: Parameters<typeof setup>[0] = {}) {
@@ -349,6 +443,10 @@ describe.skipIf(!electron)("the agent's tools", () => {
     expect((await call("app_list", {})).text).toContain(id);
     expect((await call("app_guide", {})).text).toContain("schema: SQLite statements");
     expect((await call("app_read", { id })).text).toContain("=== page/index.html");
+    expect(JSON.parse((await call("app_run", { id })).text)).toMatchObject({ name: "Sips", actions: [{ name: "add", description: "Log a drink" }, { name: "all" }, {}] });
+    expect((await call("app_run", { id, action: "add", input: { kind: "coffee" } })).isError).toBe(false);
+    expect((await call("app_run", { id, action: "all" })).text).toBe('["coffee"]');
+    expect(await call("app_run", { id, action: "add", input: { kind: "tea" } })).toMatchObject({ isError: true });
     const refused = await call("app_save", { id, files: {}, try: [{ action: "add", input: { kind: "tea" } }] });
     expect(refused).toMatchObject({ isError: true });
     expect(refused.text).toStartWith("Not saved. ");

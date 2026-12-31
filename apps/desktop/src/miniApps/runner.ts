@@ -8,6 +8,7 @@ import type { AppLogLine, AppState } from "@oren/genui/app";
 import type { AppFiles } from "./appFiles.js";
 import { AppError, AppProcess, type AppRuntime } from "./appProcess.js";
 import type { AppAction } from "./appCode.js";
+import type { ActionAnswer } from "./appWorker.js";
 
 export const APP_IDLE_MS = 5 * 60_000;
 /** The last lines are the ones that explain what went wrong. */
@@ -49,9 +50,9 @@ export class AppRunner {
     return this.#logs.get(id) ?? [];
   }
 
-  /** Its actions, once it runs. */
-  start(id: string, files: AppFiles): Promise<readonly AppAction[]> {
-    return this.#using(id, files).actions;
+  /** Its actions, once it runs. `isNewCode`: see AppStart. */
+  start(id: string, files: AppFiles, isNewCode = false): Promise<readonly AppAction[]> {
+    return this.#using(id, files, isNewCode).actions;
   }
 
   /**
@@ -59,7 +60,7 @@ export class AppRunner {
    * again by this, only by `start`: its page asks on every load, and loads
    * again on every start.
    */
-  async call(id: string, files: AppFiles, action: string, input: string): Promise<string> {
+  async call(id: string, files: AppFiles, action: string, input: string): Promise<ActionAnswer> {
     const { state, error: why } = this.status(id);
     if (state === "failed") throw new Error(`The app didn't start: ${why}`);
     const running = this.#using(id, files);
@@ -98,20 +99,20 @@ export class AppRunner {
     }
   }
 
-  #using(id: string, files: AppFiles): Running {
+  #using(id: string, files: AppFiles, isNewCode = false): Running {
     const current = this.#running.get(id);
-    const running = current && !current.process.isOver ? current : this.#launch(id, files);
+    const running = current && !current.process.isOver ? current : this.#launch(id, files, isNewCode);
     clearTimeout(running.idle);
     running.idle = setTimeout(() => void this.stop(id), this.#idleMs);
     running.idle.unref?.();
     return running;
   }
 
-  #launch(id: string, files: AppFiles): Running {
+  #launch(id: string, files: AppFiles, isNewCode: boolean): Running {
     const process = new AppProcess(this.#runtime, (line) => this.#write(id, line));
     const running: Running = {
       process,
-      actions: files.readModules().then((modules) => process.open({ modules, database: files.database })),
+      actions: files.readModules().then((modules) => process.open({ modules, database: files.database, isNewCode })),
       idle: undefined,
     };
     this.#running.set(id, running);

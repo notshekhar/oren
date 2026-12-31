@@ -10,9 +10,15 @@ import type { AppAction } from "./appCode.js";
 import { Guest, GuestError } from "./guest.js";
 
 export type AppRequest = { readonly id: number } & (
-  | { readonly kind: "open"; readonly modules: Readonly<Record<string, string>>; readonly database: string; readonly timeoutMs: number }
+  | { readonly kind: "open"; readonly modules: Readonly<Record<string, string>>; readonly database: string; readonly isNewCode: boolean; readonly timeoutMs: number }
   | { readonly kind: "call"; readonly action: string; readonly input: string }
 );
+
+/** An action's answer, as JSON, and whether it wrote anything. */
+export interface ActionAnswer {
+  readonly answer: string;
+  readonly wrote: boolean;
+}
 
 export type AppReply =
   | { readonly id: number; readonly value: unknown }
@@ -23,22 +29,24 @@ const say = (reply: AppReply) => void process.send!(reply);
 
 let running: { readonly guest: Guest; readonly database: AppDatabase } | undefined;
 
-async function open({ modules, database: file, timeoutMs }: Extract<AppRequest, { kind: "open" }>): Promise<readonly AppAction[]> {
+async function open({ modules, database: file, isNewCode, timeoutMs }: Extract<AppRequest, { kind: "open" }>): Promise<readonly AppAction[]> {
   const database = new AppDatabase(file);
   const guest = await Guest.start(
     { sql: (request) => database.answer(request), log: (level, text) => say({ log: text, level }), uuid: randomUUID },
     timeoutMs,
   );
   const { schema, actions } = guest.open(modules);
-  database.transaction(() => database.migrate(schema));
+  database.transaction(() => database.migrate(schema, { isOlder: !isNewCode }));
   running = { guest, database };
   return actions;
 }
 
-function call({ action, input }: Extract<AppRequest, { kind: "call" }>): unknown {
+function call({ action, input }: Extract<AppRequest, { kind: "call" }>): ActionAnswer {
   if (!running) throw new Error("The app isn't open.");
   const { guest, database } = running;
-  return database.transaction(() => guest.call(action, input));
+  const before = database.writes;
+  const answer = database.transaction(() => guest.call(action, input));
+  return { answer, wrote: database.writes > before };
 }
 
 process.on("message", async (request: AppRequest) => {

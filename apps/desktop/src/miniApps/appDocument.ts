@@ -1,7 +1,6 @@
-/** An app's page as oren serves it: its own index.html, with a policy that keeps it to itself, oren's theme and `oren.call`. */
-import { APP_CALL_PATH } from "@oren/genui/app";
-
+/** An app's page as oren serves it: its own index.html, with a policy that keeps it to itself, oren's theme and script. */
 import { documentWith, LINK_SCRIPT, pageHead, TELL_SCRIPT, THEME_SCRIPT } from "../pages/pageStyle.js";
+import { APP_PAGE_SCRIPT } from "./appPageScript.js";
 
 /**
  * What the page loads and calls is its own. It has the origin of its own
@@ -30,24 +29,7 @@ export const APP_HEADERS: Readonly<Record<string, string>> = {
   "cache-control": "no-store",
 };
 
-/**
- * How a call shows it is from the app's own page: Chromium sends this type to
- * another address only where that allows it, and here none does. Electron
- * leaves the `Origin` header out, so there is no telling by that.
- */
-export const CALL_TYPE = "application/json";
-
-const CALL_SCRIPT = `
-  window.oren = Object.freeze({
-    call: async (action, input) => {
-      const response = await fetch(${JSON.stringify(APP_CALL_PATH)}, { method: "POST", headers: { "content-type": ${JSON.stringify(CALL_TYPE)} }, body: JSON.stringify({ action, input: input ?? {} }) });
-      const { value, error } = await response.json();
-      if (error !== undefined) throw new Error(error);
-      return value;
-    },
-  });`;
-
-const HEAD = pageHead("", `(() => {\n  ${TELL_SCRIPT}${THEME_SCRIPT}${LINK_SCRIPT}${CALL_SCRIPT}\n})();`);
+const HEAD = pageHead("", `(() => {\n  ${TELL_SCRIPT}${THEME_SCRIPT}${LINK_SCRIPT}${APP_PAGE_SCRIPT}\n})();`);
 
 export function appDocument(html: string): string {
   return documentWith(HEAD, html);

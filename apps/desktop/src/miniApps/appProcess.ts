@@ -4,7 +4,7 @@ import { fork, type ChildProcess } from "node:child_process";
 import type { AppLogLine } from "@oren/genui/app";
 
 import { withDeadline } from "../databases/deadline.js";
-import type { AppReply, AppRequest } from "./appWorker.js";
+import type { ActionAnswer, AppReply, AppRequest } from "./appWorker.js";
 import type { AppAction } from "./appCode.js";
 
 /** How long an action may take. The box stops the app's own code by then. */
@@ -31,6 +31,8 @@ export interface AppRuntime {
 export interface AppStart {
   readonly modules: Readonly<Record<string, string>>;
   readonly database: string;
+  /** Just written by an agent, so its schema must have every step that has run; a saved app's may be older than its data. */
+  readonly isNewCode: boolean;
 }
 
 /** An action, or the start, went wrong; `where` has the app's own lines, when its code is what failed. */
@@ -82,8 +84,8 @@ export class AppProcess {
   }
 
   /** `input` and the answer are JSON. */
-  call(action: string, input: string): Promise<string> {
-    return this.#ask({ kind: "call", action, input }) as Promise<string>;
+  call(action: string, input: string): Promise<ActionAnswer> {
+    return this.#ask({ kind: "call", action, input }) as Promise<ActionAnswer>;
   }
 
   /** Lets what is running finish, then ends. */

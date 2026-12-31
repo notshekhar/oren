@@ -9,7 +9,7 @@ import { use } from "react";
 import { useTheme } from "~/hooks/useTheme";
 import { cn } from "~/lib/utils";
 import { selectThreadRightPanelState, useRightPanelStore } from "~/rightPanelStore";
-import { appPictureUrl, missingAppText, useMiniApp } from "../../loop/miniApps";
+import { appPictureUrl, missingAppText, useMiniApp, useStartOnHover } from "../../loop/miniApps";
 import { ArtifactThreadContext } from "../loop/ArtifactCard";
 import { AppIcon, appTint } from "./AppIcon";
 import type { SavedApp } from "./appToolCall";
@@ -48,6 +48,7 @@ export function AppCard({ saved }: { readonly saved: SavedApp }) {
   const threadRef = use(ArtifactThreadContext);
   const environmentId = threadRef?.environmentId ?? null;
   const { app, error } = useMiniApp(saved.id, environmentId);
+  const startOnHover = useStartOnHover(environmentId);
   const isOpen = useRightPanelStore((state) => {
     const panel = selectThreadRightPanelState(state.byThreadKey, threadRef);
     return panel.isOpen && panel.activeSurfaceId === `app:${saved.id}`;
@@ -60,6 +61,7 @@ export function AppCard({ saved }: { readonly saved: SavedApp }) {
   if (saved.version < app.version) return <EarlierSave app={app} onOpen={open} version={saved.version} />;
   return (
     <button
+      {...startOnHover(app)}
       className={cn(
         CARD_CLASS,
         "group/app @container relative block cursor-pointer overflow-hidden bg-card text-left shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/70 disabled:cursor-default",

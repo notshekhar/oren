@@ -294,7 +294,14 @@ export class OrenCore extends EventEmitter<{ notification: [Notification] }> {
       trash: options.trash,
     });
     this.miniApps =
-      options.miniApps && new MiniApps({ ...options.miniApps, store: options.store.miniApps, changed: (app) => notify("app.changed", app) });
+      options.miniApps && new MiniApps({
+        ...options.miniApps,
+        store: options.store.miniApps,
+        changed: (app) => notify("app.changed", app),
+        dataChanged: (change) => notify("app.data", change),
+        deleted: (id) => notify("app.deleted", { id }),
+        trash: options.trash ?? (() => Promise.reject(new Error("There is no trash here."))),
+      });
     this.#tools = orenTools({
       store: options.store,
       subthreads,

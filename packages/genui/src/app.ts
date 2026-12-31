@@ -48,6 +48,31 @@ export interface AppLogLine {
     readonly text: string;
 }
 
+/** A version the app had before, to go back to. */
+export interface AppVersion {
+    readonly version: number;
+    /** What it was called then. */
+    readonly name: string;
+    /** When it became the app. */
+    readonly at: number;
+    readonly pictures: AppPictures;
+}
+
+/** An action changed the app's data. */
+export interface AppDataChange {
+    readonly id: string;
+    /** The page that did it, by the name it gave itself; null when it was an agent. */
+    readonly page: string | null;
+}
+
+/** App → page: its data was changed by somebody else. */
+export const APP_DATA_MESSAGE = "oren-app:data";
+/** Page → app: it has drawn what it reads first. */
+export const APP_DRAWN_MESSAGE = "oren-app:drawn";
+
+/** In the address of an app's page: names one opening of it, through every reload and new version. */
+export const APP_OPENING = "opening";
+
 /** An app as the renderer sees it. */
 export interface MiniApp {
     readonly id: string;

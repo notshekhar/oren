@@ -49,6 +49,7 @@ const OREN_TOOL_LABELS: Readonly<Record<string, string>> = {
   oren__api_collections: "Worked on the API collections",
   oren__html_render: "Showed a page",
   oren__app_save: "Worked on an app",
+  oren__app_run: "Used an app",
   oren__app_guide: "Read how apps are made",
   oren__app_list: "Listed apps",
   oren__app_read: "Read an app",

@@ -3,14 +3,20 @@ import type { ScopedThreadRef } from "@loop/contracts";
 import type { MiniApp } from "@oren/genui/app";
 
 import { useRightPanelStore } from "~/rightPanelStore";
-import { useMiniApps } from "../../loop/miniApps";
+import { type HoverHandlers, useMiniApps, useStartOnHover } from "../../loop/miniApps";
 import { folderName } from "../settings/folderLabel";
 import { Centered } from "../workbench/Centered";
 import { AppIcon } from "./AppIcon";
 
-function AppTile({ app, onOpen }: { readonly app: MiniApp; readonly onOpen: (app: MiniApp) => void }) {
+interface OpensApps {
+  readonly onOpen: (app: MiniApp) => void;
+  readonly startOnHover: (app: MiniApp) => HoverHandlers;
+}
+
+function AppTile({ app, onOpen, startOnHover }: OpensApps & { readonly app: MiniApp }) {
   return (
     <button
+      {...startOnHover(app)}
       className="group/tile flex min-w-0 flex-col items-center gap-2 rounded-xl px-1 py-2.5 outline-none focus-visible:ring-2 focus-visible:ring-ring/70"
       data-app-tile={app.id}
       onClick={() => onOpen(app)}
@@ -28,13 +34,13 @@ function AppTile({ app, onOpen }: { readonly app: MiniApp; readonly onOpen: (app
   );
 }
 
-function AppGroup(props: { readonly title: string; readonly apps: readonly MiniApp[]; readonly onOpen: (app: MiniApp) => void }) {
+function AppGroup(props: OpensApps & { readonly title: string; readonly apps: readonly MiniApp[] }) {
   return (
     <section className="flex flex-col gap-1">
       <h3 className="px-2 font-medium text-[11px] text-muted-foreground">{props.title}</h3>
       <div className="grid grid-cols-[repeat(auto-fill,minmax(88px,1fr))] gap-1">
         {props.apps.map((app) => (
-          <AppTile app={app} key={app.id} onOpen={props.onOpen} />
+          <AppTile app={app} key={app.id} onOpen={props.onOpen} startOnHover={props.startOnHover} />
         ))}
       </div>
     </section>
@@ -43,6 +49,7 @@ function AppGroup(props: { readonly title: string; readonly apps: readonly MiniA
 
 export function AppsPanel({ project, threadRef }: { readonly project: string | null; readonly threadRef: ScopedThreadRef }) {
   const { apps, error } = useMiniApps(threadRef.environmentId);
+  const startOnHover = useStartOnHover(threadRef.environmentId);
   if (error) return <Centered>{`Could not list the apps: ${error}`}</Centered>;
   if (!apps) return null;
 
@@ -52,13 +59,13 @@ export function AppsPanel({ project, threadRef }: { readonly project: string | n
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-auto bg-background p-4">
       {here.length > 0 ? (
-        <AppGroup apps={here} onOpen={open} title={project ? folderName(project) : "No project"} />
+        <AppGroup apps={here} onOpen={open} startOnHover={startOnHover} title={project ? folderName(project) : "No project"} />
       ) : (
         <p className="px-2 py-6 text-center text-muted-foreground text-xs leading-relaxed">
           No apps in this project yet. Ask the agent for one, like “make me an app to track my reading”.
         </p>
       )}
-      {elsewhere.length > 0 ? <AppGroup apps={elsewhere} onOpen={open} title="Other projects" /> : null}
+      {elsewhere.length > 0 ? <AppGroup apps={elsewhere} onOpen={open} startOnHover={startOnHover} title="Other projects" /> : null}
     </div>
   );
 }
