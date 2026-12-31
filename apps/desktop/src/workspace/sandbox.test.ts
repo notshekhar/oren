@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { electronNodeRuntime, MAX_OUTPUT_BYTES, ScriptSandbox, type SandboxEvent, type SandboxLanguage } from "./sandbox";
+import { onWindows } from "../testing";
 
 /**
  * Runs scripts on the real Electron binary as Node — the same runtime the app
@@ -106,7 +107,8 @@ describe.skipIf(!electronBinary)("ScriptSandbox on oren's own Node", () => {
         const done = await runScript("javascript", "setInterval(() => {}, 1000);", tmpdir(), (sandbox, runId) =>
             sandbox.kill(runId),
         );
-        expect(done.exit.signal).toBe("SIGTERM");
+        // Windows has no signals: there it is ended with an exit code.
+        if (!onWindows) expect(done.exit.signal).toBe("SIGTERM");
         expect(Date.now() - started).toBeLessThan(10_000);
     }, 20_000);
 

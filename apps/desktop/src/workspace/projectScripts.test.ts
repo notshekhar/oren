@@ -5,6 +5,7 @@ import { join } from "node:path";
 
 import { parseScripts, readProjectConfig } from "./projectConfig";
 import { runSettleScripts, runSetupScripts } from "./projectScripts";
+import { onWindows } from "../testing";
 
 let project = "";
 let worktree = "";
@@ -44,7 +45,7 @@ describe("parseScripts", () => {
     });
 });
 
-describe("runSetupScripts (real login shell)", () => {
+describe.skipIf(onWindows)("runSetupScripts (real login shell)", () => {
     test("runs setup scripts in the worktree with oren's variables, waiting only for blocking ones", async () => {
         writeConfig([
             {

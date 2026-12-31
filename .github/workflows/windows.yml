@@ -39,8 +39,10 @@ jobs:
             - run: choco install innosetup --no-progress -y
 
             - name: Test
-              id: test
-              continue-on-error: ${{ github.event_name == 'push' && github.ref_name == 'windows' }}
+              # The machine's own is a short name (RUNNER~1), which is not what a path resolves to.
+              env:
+                  TEMP: ${{ runner.temp }}
+                  TMP: ${{ runner.temp }}
               run: bun test apps/desktop packages/packaging scripts
 
             - name: Package

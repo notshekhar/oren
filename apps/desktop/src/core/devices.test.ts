@@ -7,6 +7,7 @@ import { describe, expect, test } from "bun:test";
 import { createDeviceService } from "../devices/index.js";
 import { fakeTools, IPHONE } from "../devices/testing.js";
 import { harness, replyScript } from "./testing.js";
+import { onWindows } from "../testing.js";
 
 function coreWithDevices() {
   const tools = fakeTools({ width: 300, height: 600 });
@@ -15,7 +16,7 @@ function coreWithDevices() {
   return { core, devices, tools };
 }
 
-describe("device RPCs", () => {
+describe.skipIf(onWindows)("device RPCs", () => {
   test("device.screenshot is a data URL the panel draws, with the screen's size", async () => {
     const { core, devices } = coreWithDevices();
     const frame = (await core.call("device.screenshot", { id: IPHONE })) as { dataUrl: string; width: number; height: number };

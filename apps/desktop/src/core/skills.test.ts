@@ -3,17 +3,18 @@
  * the next session opens with it, and a `$skill` reaches Claude as `/skill`.
  */
 import { afterEach, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { Skills } from "../skills/index.js";
 import { openStore } from "../store/index.js";
 import { harness, newThread, replyScript, type FakeAgent } from "./testing.js";
+import { removeDir } from "../testing.js";
 
 const dirs: string[] = [];
 afterEach(() => {
-  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+  for (const dir of dirs.splice(0)) removeDir(dir);
 });
 
 function withSkills() {

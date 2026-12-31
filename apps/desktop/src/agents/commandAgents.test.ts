@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -7,6 +7,7 @@ import { openStore, type Store } from "../store/index.js";
 import { addCommandAgent, type CommandAgent } from "./commandAgents.js";
 import { adapterLaunch } from "./launch.js";
 import { agentSpec, listAgents } from "./registry.js";
+import { removeDir } from "../testing.js";
 
 const PROGRAM = process.platform === "win32" ? "my-agent.cmd" : "my-agent";
 let dir: string;
@@ -19,7 +20,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   store.db.close();
-  rmSync(dir, { recursive: true, force: true });
+  removeDir(dir);
 });
 
 const add = (agent: Partial<CommandAgent> = {}) =>

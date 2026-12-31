@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { chmodSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, relative } from "node:path";
+import { dirname, join, relative, sep } from "node:path";
 import { stageNodePty } from "./nodePty.js";
 import { resolvePackage } from "./stage.js";
 import { parseTarget, RELEASE_TARGETS } from "@oren/packaging/target";
@@ -49,7 +49,7 @@ function fakeNodePty(name: string, without: readonly string[] = []): string {
 function filesUnder(root: string): string[] {
   return readdirSync(root, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile())
-    .map((entry) => relative(root, join(entry.parentPath, entry.name)))
+    .map((entry) => relative(root, join(entry.parentPath, entry.name)).replaceAll(sep, "/"))
     .sort();
 }
 
@@ -68,7 +68,8 @@ describe("stageNodePty", () => {
     ]);
   });
 
-  test("a Mac app keeps spawn-helper, still executable", async () => {
+  // Windows keeps no mark for a program, and no Mac app is made there.
+  test.skipIf(process.platform === "win32")("a Mac app keeps spawn-helper, still executable", async () => {
     const source = fakeNodePty("mac");
     const staged = join(scratch, "mac", "staged");
     await stageNodePty(source, staged, parseTarget("darwin-arm64"));
@@ -83,7 +84,7 @@ describe("stageNodePty", () => {
     const source = fakeNodePty("windows");
     const staged = join(scratch, "windows", "staged");
     await stageNodePty(source, staged, parseTarget("win32-x64"));
-    expect(filesUnder(join(staged, "prebuilds", "win32-x64"))).toEqual(["conpty.node", join("conpty", "conpty.dll"), "conpty_console_list.node"].sort());
+    expect(filesUnder(join(staged, "prebuilds", "win32-x64"))).toEqual(["conpty.node", "conpty/conpty.dll", "conpty_console_list.node"].sort());
   });
 
   test("a target with no binding fails the package instead of shipping a dead terminal", async () => {

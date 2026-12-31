@@ -1,11 +1,12 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync,  } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
 import { openStore, type Store } from "./index.js";
 import type { UsageSlice } from "./usage.js";
+import { removeDir } from "../testing.js";
 
 const dirs: string[] = [];
 const opened: Store[] = [];
@@ -26,7 +27,7 @@ function clock(start = 1_000): () => number {
 
 afterEach(() => {
   for (const store of opened.splice(0)) store.db.close();
-  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+  for (const dir of dirs.splice(0)) removeDir(dir);
 });
 
 const session = (id: string, cwd = "/p") => ({ id, cwd, provider: "claude-code", model: "claude-code/sonnet" });

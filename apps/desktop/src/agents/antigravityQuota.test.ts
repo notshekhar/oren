@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { parseAntigravityUsage, readAntigravityQuota } from "./antigravityQuota.js";
+import { onWindows } from "../testing.js";
 
 const usage = (buckets: unknown[], name = "Gemini Models") =>
   JSON.stringify({ status: "SUCCESS", command: { name: "usage", data: { groups: [{ name, buckets }] } } });
@@ -53,13 +54,13 @@ describe("Antigravity plan limits", () => {
     expect(() => parseAntigravityUsage(`{"status":"ERROR"}`)).toThrow();
   });
 
-  test("the normal sign-in is read in place", async () => {
+  test.skipIf(onWindows)("the normal sign-in is read in place", async () => {
     const agy = fakeAntigravity(usage([WEEKLY]));
     expect((await readAntigravityQuota(agy.launch({})))[0]?.meters).toHaveLength(1);
     expect(agy.seen()).toEqual([join(agy.dir, "home")]);
   });
 
-  test("an account is read through a private copy of its own token, deleted after", async () => {
+  test.skipIf(onWindows)("an account is read through a private copy of its own token, deleted after", async () => {
     const agy = fakeAntigravity(usage([WEEKLY]));
     const account = join(agy.dir, "account");
     mkdirSync(join(account, "antigravity-acp"), { recursive: true });

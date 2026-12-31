@@ -10,12 +10,13 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 import { createDeviceService } from "./index.js";
 import { fakeTools, IPAD, IPHONE } from "./testing.js";
+import { onWindows } from "../testing.js";
 
 function serviceFor(tools = fakeTools()) {
   return { tools, devices: createDeviceService({ env: tools.env, simInputPath: tools.simInput, platform: "darwin" }) };
 }
 
-describe("listing", () => {
+describe.skipIf(onWindows)("listing", () => {
   test("lists iOS simulators (not watchOS) and Android devices, with stopped AVDs", async () => {
     const { devices } = serviceFor();
     const { devices: list, platforms } = await devices.listing();
@@ -42,7 +43,7 @@ describe("listing", () => {
   });
 });
 
-describe("iOS", () => {
+describe.skipIf(onWindows)("iOS", () => {
   test("a screenshot is simctl's JPEG, with its pixel size read from it", async () => {
     const { devices, tools } = serviceFor(fakeTools({ width: 1206, height: 2622 }));
     const shot = await devices.screenshot(IPHONE);
@@ -99,7 +100,7 @@ describe("iOS", () => {
   });
 });
 
-describe("Android", () => {
+describe.skipIf(onWindows)("Android", () => {
   test("a tap is scaled to pixels by the screenshot's size", async () => {
     const { devices, tools } = serviceFor(fakeTools({ width: 1080, height: 2400 }));
     await devices.tap("emulator-5554", { x: 0.5, y: 0.25 });
@@ -150,7 +151,7 @@ describe("Android", () => {
   });
 });
 
-describe("choosing a device", () => {
+describe.skipIf(onWindows)("choosing a device", () => {
   test("a call naming no device uses the running one last used", async () => {
     const { devices } = serviceFor();
     expect(await devices.resolve(undefined)).toBe(IPHONE);

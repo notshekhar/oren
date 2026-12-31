@@ -6,6 +6,7 @@ import { DatabaseSync } from "node:sqlite";
 
 import { FxStillOpenError, moveHome, moveProfile } from "./moveFromFx.js";
 import { openDatabase } from "./store/db.js";
+import { onWindows } from "./testing.js";
 
 let root: string;
 let from: string;
@@ -67,7 +68,8 @@ describe("moveHome", () => {
     expect(existsSync(to)).toBe(false);
   });
 
-  test("a database another process holds open is noticed", () => {
+  // fx never ran on Windows.
+  test.skipIf(onWindows)("a database another process holds open is noticed", () => {
     fxHome();
     const holder = Bun.spawn(["tail", "-f", join(from, "fx.db")], { stdout: "ignore" });
     try {

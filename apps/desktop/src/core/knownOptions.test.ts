@@ -3,7 +3,7 @@
  * renames a model, oren reads the new list without anyone opening a thread.
  */
 import { describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -18,6 +18,7 @@ import { openStore } from "../store/index.js";
 import { settingsKey } from "./agentOptions.js";
 import { OPTIONS_MAX_AGE_MS } from "./knownOptions.js";
 import { harness, MODEL_OPTION, newThread, replyScript, waitFor, type FakeAgent, type HarnessOptions, type Script } from "./testing.js";
+import { removeDir } from "../testing.js";
 
 const CLAUDE = "claude-code";
 const WORK = "claude-code--work";
@@ -57,7 +58,7 @@ function setup(script: Script = replyScript, extra: HarnessOptions = {}) {
   };
   const finish = async () => {
     await h.core.stop();
-    rmSync(dir, { recursive: true, force: true });
+    removeDir(dir);
   };
   return { ...h, dir, settings, current, closed, names, shows, finish };
 }
@@ -162,7 +163,7 @@ describe("the picker's models follow the agent", () => {
     for (const end of running) end({ stopReason: "end_turn" });
     await bothEnded;
     await waitFor(() => closed.includes(old));
-    rmSync(root, { recursive: true, force: true });
+    removeDir(root);
     await finish();
   });
 });

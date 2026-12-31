@@ -26,7 +26,7 @@ export async function unpackArchive(archive: string, dir: string, { timeout, str
 }
 
 /** Windows' own tar also opens zips. Git's, often first on the PATH, takes the `C:` of a path for another computer. */
-function tarProgram(): string {
+export function tarProgram(): string {
   if (process.platform !== "win32") return "tar";
   return join(process.env["SystemRoot"] ?? "C:\\Windows", "System32", "tar.exe");
 }

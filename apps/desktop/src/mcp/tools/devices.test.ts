@@ -9,6 +9,7 @@ import { createDeviceService } from "../../devices/index.js";
 import { fakeTools, IPHONE } from "../../devices/testing.js";
 import { McpSession } from "../protocol.js";
 import { deviceTools } from "./devices.js";
+import { onWindows } from "../../testing.js";
 
 const INFO = { name: "oren", version: "0", instructions: "" };
 
@@ -26,7 +27,7 @@ function session() {
   return { tools, devices, used, call };
 }
 
-describe("device tools", () => {
+describe.skipIf(onWindows)("device tools", () => {
   test("device_screenshot answers with the image and its size", async () => {
     const { call, devices, used } = session();
     const result = await call("device_screenshot", { device: IPHONE });

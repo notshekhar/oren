@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { lstat, mkdir, mkdtemp, readlink, rm, writeFile } from "node:fs/promises";
+import { lstat, mkdir, mkdtemp, readlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -9,6 +9,7 @@ import { accountHomeEnv, prepareAccountHome, removeAccountHome } from "./account
 import { accountEnvironment, addAccount, prepareAccount, checkedEnv, listAccounts, removeAccountRecord, updateAccount } from "./accounts.js";
 import { adapterLaunch } from "./launch.js";
 import { agentSpec, kindOf, listAgents } from "./registry.js";
+import { removeDir } from "../testing.js";
 
 let dir: string;
 let settings: Settings;
@@ -23,7 +24,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
-  await rm(dir, { recursive: true, force: true });
+  removeDir(dir);
 });
 
 const add = (agentId: string, name: string, env?: Record<string, string>) =>

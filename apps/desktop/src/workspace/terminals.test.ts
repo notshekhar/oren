@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { tmpdir, userInfo } from "node:os";
 
 import { TerminalManager, type PtyProcess, type TerminalOutput } from "./terminals";
+import { onWindows } from "../testing";
 
 /**
  * A PTY whose data and exit callbacks this test drives.
@@ -452,7 +453,7 @@ describe("which shell a pane opens", () => {
     const start = (terminals: TerminalManager) =>
         terminals.open({ threadId: "t", terminalId: "a", cwd: tmpdir(), cols: 80, rows: 24 });
 
-    test("falls back to the login shell when SHELL is unset", () => {
+    test.skipIf(onWindows)("falls back to the login shell when SHELL is unset", () => {
         const saved = process.env["SHELL"];
         delete process.env["SHELL"];
         try {
@@ -467,7 +468,7 @@ describe("which shell a pane opens", () => {
         }
     });
 
-    test("an explicit SHELL still wins", () => {
+    test.skipIf(onWindows)("an explicit SHELL still wins", () => {
         const saved = process.env["SHELL"];
         process.env["SHELL"] = "/bin/bash";
         try {

@@ -40,8 +40,9 @@ export class Backdrop {
 
   /** `window_` is the element the picture's window lines up with. */
   constructor(canvas: HTMLCanvasElement, window_: HTMLElement) {
-    const gl = canvas.getContext("webgl", { alpha: true, premultipliedAlpha: true, antialias: false });
-    if (!gl) throw new Error("The intro needs WebGL, and this window has none.");
+    // Not WebGL that the processor draws: a full screen of it takes every core, for a story that then crawls.
+    const gl = canvas.getContext("webgl", { alpha: true, premultipliedAlpha: true, antialias: false, failIfMajorPerformanceCaveat: true });
+    if (!gl) throw new Error("The intro needs WebGL from a graphics card, and this window has none.");
     // The planet's maps are wrapped round a ball, where only we know which size of them a pixel needs.
     gl.getExtension("EXT_shader_texture_lod");
     this.#canvas = canvas;

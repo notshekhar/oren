@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, normalize } from "node:path";
 
 import { PAGE_FILE } from "@oren/genui/page";
 
@@ -34,7 +34,7 @@ describe("html_render", () => {
     const { text } = await call("html_render", { title: "Sales", html: "<p>hi</p>" });
     expect(readFileSync(keptPath(text), "utf8")).toBe("<p>hi</p>");
     expect(keptPath(text)).toMatch(PAGE_FILE);
-    expect(files.list("thread-1")).toEqual([keptPath(text)]);
+    expect(files.list("thread-1")).toEqual([normalize(keptPath(text))]);
     files.forget("thread-1");
     expect(files.list("thread-1")).toEqual([]);
   });

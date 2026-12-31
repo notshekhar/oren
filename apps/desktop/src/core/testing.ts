@@ -3,7 +3,7 @@
  * database in a temp folder, shared by the core test files.
  */
 import { afterEach } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync,  } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -12,6 +12,7 @@ import type { ContentBlock, ListSessionsResponse, McpServer, PromptResponse, Ses
 import type { Agent, AgentEvents, OpenedSession, SessionMeta, SessionOpen } from "../acp/connection.js";
 import { openStore } from "../store/index.js";
 import { OrenCore, type OrenCoreOptions, type Notification } from "./index.js";
+import { removeDir } from "../testing.js";
 
 export const MODEL_OPTION: SessionConfigOption = {
   id: "model",
@@ -138,7 +139,7 @@ export class FakeAgent implements Agent {
 
 const dirs: string[] = [];
 afterEach(() => {
-  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+  for (const dir of dirs.splice(0)) removeDir(dir);
 });
 
 export function update(acpSessionId: string, events: AgentEvents, u: unknown): void {

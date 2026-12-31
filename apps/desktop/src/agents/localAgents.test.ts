@@ -8,6 +8,7 @@ import type { Settings } from "../store/settings.js";
 import { adapterLaunch, terminalAuthLaunch } from "./launch.js";
 import { detectLocalAgents, LOOP } from "./localAgents.js";
 import { agentSpec, listAgents } from "./registry.js";
+import { onWindows, removeDir } from "../testing.js";
 
 let dir: string;
 let settings: Settings;
@@ -18,11 +19,11 @@ beforeEach(() => {
 });
 afterEach(() => {
   detectLocalAgents(undefined);
-  rmSync(dir, { recursive: true, force: true });
+  removeDir(dir);
 });
 
 function installLoop(): string {
-  const program = join(dir, "loop");
+  const program = join(dir, onWindows ? "loop.cmd" : "loop");
   writeFileSync(program, "#!/bin/sh\n");
   chmodSync(program, 0o755);
   return program;

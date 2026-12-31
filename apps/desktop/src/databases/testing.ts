@@ -1,11 +1,12 @@
 /** A throwaway Postgres for the tests: its own data folder and port, stopped and deleted after. */
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync,  } from "node:fs";
 import { createServer, type AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 
 import type { DatabaseConfig } from "./types.js";
+import { removeDir } from "../testing.js";
 
 /** Where Debian and Ubuntu (CI) keep the server programs, off the PATH. */
 const DEBIAN_ROOT = "/usr/lib/postgresql";
@@ -47,7 +48,7 @@ export async function startPostgres(programs: string): Promise<TestPostgres> {
     config: { type: "postgres", host: "127.0.0.1", port, database: "postgres", user: "oren", password: "", ssl: false },
     stop: () => {
       run(join(programs, "pg_ctl"), ["-D", data, "-m", "immediate", "stop"]);
-      rmSync(dir, { recursive: true, force: true });
+      removeDir(dir);
     },
   };
 }

@@ -44,6 +44,8 @@ const call = <T>(method: string, params: unknown, machineId?: string) => laptop.
 const listed = (machineId?: string) => call<{ id: string; cwd: string; parentId?: string; pinnedAt?: number }[]>("session.list", {}, machineId);
 const messagesOf = async (sessionId: string, machineId?: string) =>
   JSON.stringify((await call<{ messages: unknown }>("session.messages", { sessionId }, machineId)).messages);
+/** The messages as text to look for paths in: JSON doubles the backslashes of Windows'. */
+const pathsTextOf = async (sessionId: string) => (await messagesOf(sessionId)).replaceAll("\\\\", "\\");
 
 async function start(cwd: string, input: string, machineId?: string, extra: object = {}): Promise<string> {
   const { sessionId } = await call<{ sessionId: string }>("session.create", { provider: "claude-code", model: "claude-code/default", cwd }, machineId);
@@ -90,13 +92,13 @@ describe("moving a thread", () => {
     const { sessionId } = await move(id, "/there/app", { to: studioId });
 
     const folder = join(studio.dir, "attachments", sessionId);
-    const text = await messagesOf(sessionId);
+    const text = await pathsTextOf(sessionId);
     expect(text).not.toContain(laptop.dir);
     const [, notesThere] = /read \\"(.+?)\\" please/.exec(text)!;
     expect(notesThere).toStartWith(folder);
     expect(readFileSync(notesThere!, "utf8")).toBe("remember the milk");
-    const [pictureThere] = new RegExp(`${folder}/[^"]+\\.png`).exec(text)!;
-    expect(readFileSync(pictureThere)).toEqual(PIXEL);
+    const pictureThere = text.split('"').find((part) => part.startsWith(folder) && part.endsWith(".png"));
+    expect(readFileSync(pictureThere!)).toEqual(PIXEL);
     // The person's own file stays; oren's copy of the picture went with the thread.
     expect(existsSync(notes)).toBe(true);
     expect(existsSync(join(laptop.dir, "attachments", id))).toBe(false);
@@ -111,7 +113,7 @@ describe("moving a thread", () => {
 
     const { sessionId, leftBehind } = await move(id, "/work/app", { from: studioId });
 
-    const [, folder] = /use (\S+) and/.exec(await messagesOf(sessionId))!;
+    const [, folder] = /use (\S+) and/.exec(await pathsTextOf(sessionId))!;
     expect(folder).toStartWith(join(laptop.dir, "attachments", sessionId));
     expect(readFileSync(join(folder!, "icons/a.svg"), "utf8")).toBe("<svg/>");
     expect(leftBehind).toEqual([studio.dir]);
@@ -126,6 +128,12 @@ describe("moving a thread", () => {
     const id = await start(project, `never read ${laptop.dir}/.ssh/id. Read ${project}/main.ts.`);
     const { sessionId } = await move(id, "/there/app", { to: studioId });
     expect(existsSync(join(studio.dir, "attachments", sessionId))).toBe(false);
+  });
+
+  test("from Windows, its paths are found here", async () => {
+    const id = await start("C:\\work\\app", "look at C:\\work\\app\\src\\main.ts, not C:\\work\\app-2\\main.ts", studioId);
+    const { sessionId } = await move(id, "/here/app", { from: studioId });
+    expect(await pathsTextOf(sessionId)).toContain("look at /here/app/src/main.ts, not C:\\work\\app-2\\main.ts");
   });
 
   test("only the files a message names are found in it", async () => {

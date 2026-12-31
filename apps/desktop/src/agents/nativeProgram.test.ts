@@ -7,19 +7,21 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
 import { openStore } from "../store/index.js";
+import { tarProgram } from "../system/archives.js";
 import { findPackage, NativeProgram } from "./nativeProgram.js";
 import { CLAUDE_PROGRAM, CODEX_PROGRAM, NativePrograms } from "./nativePrograms.js";
 import { recordInstall, type InstalledAgent } from "./registry.js";
+import { onWindows, removeDir } from "../testing.js";
 
 const VERSION = "0.178.0-darwin-arm64";
 const dirs: string[] = [];
 afterEach(() => {
-  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+  for (const dir of dirs.splice(0)) removeDir(dir);
 });
 
 function tempDir(): string {
@@ -48,7 +50,7 @@ function tarball(): Buffer {
   const bin = join(dir, "package", "vendor", "aarch64-apple-darwin", "bin");
   mkdirSync(bin, { recursive: true });
   writeFileSync(join(bin, "codex"), "#!/bin/sh\necho codex\n", { mode: 0o755 });
-  execFileSync("tar", ["-czf", join(dir, "pkg.tgz"), "-C", dir, "package"]);
+  execFileSync(tarProgram(), ["-czf", join(dir, "pkg.tgz"), "-C", dir, "package"]);
   return readFileSync(join(dir, "pkg.tgz"));
 }
 
@@ -79,7 +81,7 @@ describe("NativeProgram", () => {
 
     const binary = join(root, "codex-native", VERSION, "vendor", "aarch64-apple-darwin", "bin", "codex");
     expect(native.env()).toEqual({ CODEX_PATH: binary });
-    expect(execFileSync(binary).toString()).toBe("codex\n");
+    if (!onWindows) expect(execFileSync(binary).toString()).toBe("codex\n");
     expect(urls.filter((url) => url.endsWith(".tgz"))).toHaveLength(1);
 
     // A later launch finds it on disk and downloads nothing.

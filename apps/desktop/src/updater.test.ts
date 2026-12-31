@@ -15,11 +15,12 @@ import {
   keepSandboxHelper,
   makeWorkDir,
 } from "./updater";
+import { onWindows } from "./testing.js";
 
 const sandbox = () => mkdtemp(join(tmpdir(), "oren-updater-test-"));
 
 describe("where the install lives", () => {
-  test("a macOS bundle is the .app, not the folder holding it", () => {
+  test.skipIf(onWindows)("a macOS bundle is the .app, not the folder holding it", () => {
     // execPath points three levels inside; replacing dirname would replace
     // Contents/MacOS and leave a bundle that cannot launch.
     const layout = resolveInstallLayout("/Applications/oren.app/Contents/MacOS/oren", "darwin");
@@ -347,7 +348,7 @@ describe("swapping the install", () => {
    * An undeletable directory is simulated the way the real one behaves:
    * unlinking an entry needs write permission on its parent.
    */
-  test("a backup that cannot be deleted moves aside instead of failing the update", async () => {
+  test.skipIf(onWindows)("a backup that cannot be deleted moves aside instead of failing the update", async () => {
     const { dir, root, staged } = await tree();
     const locked = join(`${root}.old`, "Contents");
     try {

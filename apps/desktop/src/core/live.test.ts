@@ -1,18 +1,19 @@
 /** Idle threads leave memory, and only what the store already has all of does. */
 import { afterEach, expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync,  } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { openStore } from "../store/index.js";
 import { LiveSessions } from "./live.js";
+import { removeDir } from "../testing.js";
 
 const KEEP_MS = 20;
 const pastIdle = () => Bun.sleep(KEEP_MS * 5);
 
 const dirs: string[] = [];
 afterEach(() => {
-  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+  for (const dir of dirs.splice(0)) removeDir(dir);
 });
 
 function setup() {

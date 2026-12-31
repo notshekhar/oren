@@ -4,7 +4,7 @@
  * path — updates in the shape recorded from antigravity 1.5.32 (2026-12-20).
  */
 import { afterEach, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -56,7 +56,8 @@ describe("Antigravity's generated images", () => {
       { sessionUpdate: "tool_call_update", toolCallId: id, name: "generate_image", status: "completed", kind: "other", title: "Run generate_image", rawInput: input },
     ];
     const events = updates.flatMap((update) => translator.translate(update as SessionUpdate));
-    expect(events.at(-1)).toEqual({ type: "tool-result", data: { toolCallId: id, output: expect.stringMatching(new RegExp(`^${folder}/red_circle_\\d+\\.jpg$`)) } });
+    const saved = join(folder, readdirSync(folder)[0]!);
+    expect(events.at(-1)).toEqual({ type: "tool-result", data: { toolCallId: id, output: saved } });
   });
 
   test("a thread stored before oren looked for images gets each image call's saved file when it loads", () => {

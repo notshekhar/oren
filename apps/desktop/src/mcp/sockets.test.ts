@@ -4,11 +4,13 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 
 import { mcpSocketPath, removeDeadSockets } from "./sockets.js";
+import { onWindows } from "../testing.js";
 
 const home = mkdtempSync(join(tmpdir(), "oren-sockets-"));
 afterEach(() => rmSync(home, { recursive: true, force: true }));
 
-test("removes the sockets of processes that are gone, and nothing else", () => {
+// Windows has pipes, which go with their process.
+test.skipIf(onWindows)("removes the sockets of processes that are gone, and nothing else", () => {
   // No folder yet: a first start.
   removeDeadSockets(home);
 

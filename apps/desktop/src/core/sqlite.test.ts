@@ -1,6 +1,6 @@
 /** SQLite connections over real files: the agents' tools, and the panel's RPC. */
 import { afterEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -14,6 +14,7 @@ import { databaseTools } from "../mcp/tools/databases.js";
 import { openStore } from "../store/index.js";
 import { databasePanelHandlers } from "./handlers/databasePanel.js";
 import { databaseHandlers } from "./handlers/databases.js";
+import { removeDir } from "../testing.js";
 
 const WORKER = fileURLToPath(new URL("../databases/sqliteWorker.ts", import.meta.url));
 
@@ -36,7 +37,7 @@ function setUp() {
   cleanups.push(() => {
     sessions.closeAll();
     store.db.close();
-    rmSync(dir, { recursive: true, force: true });
+    removeDir(dir);
   });
   const handlers = { ...databaseHandlers(store.databases, databases, sessions), ...databasePanelHandlers(sessions) };
   const call = async <T = Answer>(method: string, params: Record<string, unknown>) => (await handlers[method]!(params)) as T;

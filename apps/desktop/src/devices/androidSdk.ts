@@ -16,16 +16,19 @@ export interface AndroidTools {
   readonly emulator: string | null;
 }
 
+/** What Windows ends a program's name with. */
+const EXE = process.platform === "win32" ? ".exe" : "";
+
 function inspect(root: string): AndroidTools {
-  const adb = join(root, "platform-tools", "adb");
-  const emulator = join(root, "emulator", "emulator");
+  const adb = join(root, "platform-tools", `adb${EXE}`);
+  const emulator = join(root, "emulator", `emulator${EXE}`);
   return { root, adb: existsSync(adb) ? adb : null, emulator: existsSync(emulator) ? emulator : null };
 }
 
 function sdkOfAdbOnPath(path: string): AndroidTools | null {
   for (const folder of path.split(delimiter)) {
     if (!folder) continue;
-    const adb = join(folder, "adb");
+    const adb = join(folder, `adb${EXE}`);
     if (!existsSync(adb)) continue;
     const sdk = inspect(dirname(dirname(realpathSync(adb))));
     // A Homebrew adb lives outside any SDK: use it as it is.
@@ -39,7 +42,7 @@ export function findAndroidTools(env: NodeJS.ProcessEnv): AndroidTools {
   const roots = [env["ANDROID_HOME"], env["ANDROID_SDK_ROOT"]]
     .map((root) => root?.trim())
     .filter((root): root is string => !!root)
-    .concat([join(home, "Library", "Android", "sdk"), join(home, "Android", "Sdk")]);
+    .concat([join(home, "Library", "Android", "sdk"), join(home, "Android", "Sdk"), join(home, "AppData", "Local", "Android", "Sdk")]);
   const found = roots.map(inspect);
   return (
     found.find((sdk) => sdk.adb && sdk.emulator) ??

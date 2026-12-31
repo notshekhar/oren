@@ -11,7 +11,7 @@
  */
 import { randomUUID } from "node:crypto";
 import { open, readdir, stat } from "node:fs/promises";
-import { basename, dirname, join, sep } from "node:path";
+import { basename, dirname, join, normalize, sep } from "node:path";
 
 import type { TranscriptMessage } from "@oren/transcript";
 
@@ -79,13 +79,15 @@ export async function packThread(store: Store, images: MessageImages, sessionId:
     for (const path of images.list(String(session["id"]))) mentioned.add(path);
     const project = [session["cwd"], session["worktree_path"]].flatMap((folder) => (folder ? [String(folder) + sep] : []));
     for (const path of messages.flatMap(filesIn)) {
-      if (path.startsWith(received) || !project.some((folder) => path.startsWith(folder))) mentioned.add(path);
+      // Normal, because Windows takes either slash and people write both.
+      const place = normalize(path);
+      if (place.startsWith(received) || !project.some((folder) => place.startsWith(folder))) mentioned.add(path);
     }
   }
   const files: PackedFile[] = [];
   const leftBehind: string[] = [];
   for (const [index, path] of [...mentioned].entries()) {
-    const found = await filesAt(path, `${index}-${basename(path)}`, path.startsWith(received));
+    const found = await filesAt(path, `${index}-${basename(path)}`, normalize(path).startsWith(received));
     if (found === "too much") leftBehind.push(path);
     else files.push(...found);
   }
@@ -102,15 +104,15 @@ async function filesAt(path: string, name: string, dropped: boolean): Promise<Pa
   return entries.flatMap((entry) => {
     if (!entry.isFile()) return [];
     const inside = join(entry.parentPath, entry.name);
-    return [{ path: inside, name: name + inside.slice(path.length), folder: path }];
+    return [{ path: inside, name: name + inside.slice(path.length).replaceAll(sep, "/"), folder: path }];
   });
 }
 
-/** Absolute paths as the composer writes them: bare, or quoted when they hold a space. */
-const PATHS = /"(\/[^"\n]+)"|(?<!\S)(\/\S+)/g;
+/** Absolute paths, Windows' too, as the composer writes them: bare, or quoted when they hold a space. */
+const PATHS = /"((?:[A-Za-z]:[\\/]|\/)[^"\n]+)"|(?<!\S)((?:[A-Za-z]:[\\/]|\/)\S+)/g;
 /** A hidden file or folder holds settings and keys: naming one is no wish to copy it. */
-const HIDDEN = /\/\.(?!oren\/)/;
-const IMAGE_LINE = /^\/.*\.(png|jpe?g|webp|gif|svg)$/i;
+const HIDDEN = /[\\/]\.(?!oren[\\/])/;
+const IMAGE_LINE = /^(?:[A-Za-z]:[\\/]|\/).*\.(png|jpe?g|webp|gif|svg)$/i;
 
 /** The files the person gave the agent by path, and the pictures its tools made. */
 function filesIn(row: Row): string[] {
@@ -188,6 +190,8 @@ function movedSession(row: Row, id: string, ids: ReadonlyMap<string, string>, cw
   };
 }
 
+const WINDOWS_PATH = /^[A-Za-z]:[\\/]/;
+
 /** Rewrites the paths in a text: files brought along, and the project folder. */
 function pathMover(session: Row, cwd: string, files: readonly MovedFile[]): (text: string) => string {
   const folders = [session["worktree_path"], session["cwd"]].flatMap((from) => (from && from !== "/" ? [{ from: String(from), to: cwd }] : []));
@@ -196,8 +200,9 @@ function pathMover(session: Row, cwd: string, files: readonly MovedFile[]): (tex
   // The longest first: a worktree or a file may lie inside another of them.
   const names = [...targets.keys()].sort((a, b) => b.length - a.length).map((path) => path.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&"));
   // Whole names only: `/work/app` is not in `/work/app-2`, nor in `/private/work/app`.
-  const found = new RegExp(`(?<![\\w.-])(?:${names.join("|")})(?![\\w-]|\\.\\w)`, "g");
-  return (text) => text.replace(found, (path) => targets.get(path)!);
+  // With what follows it when it is a Windows path, whose separators nothing but Windows reads.
+  const found = new RegExp(`(?<![\\w.-])(${names.join("|")})(?![\\w-]|\\.\\w)((?:\\\\[^\\s\\\\"'<>|:*?]+)*)`, "g");
+  return (text) => text.replace(found, (_all, path: string, inside: string) => targets.get(path)! + (WINDOWS_PATH.test(path) ? inside.replaceAll("\\", "/") : inside));
 }
 
 function mapStrings(value: unknown, change: (text: string) => string): unknown {

@@ -4,7 +4,7 @@
  * written the way Claude runs it.
  */
 import { afterEach, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -15,10 +15,11 @@ import { openStore } from "../store/index.js";
 import { dispatchClaudeSkills } from "./claudeDispatch.js";
 import { frontmatterField } from "./discover.js";
 import { Skills } from "./index.js";
+import { removeDir } from "../testing.js";
 
 const dirs: string[] = [];
 afterEach(() => {
-  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+  for (const dir of dirs.splice(0)) removeDir(dir);
 });
 
 function skill(root: string, name: string, frontmatter = `description: The ${name} skill.`) {

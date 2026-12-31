@@ -19,8 +19,10 @@ import { FakeNetwork, pairMachines, testMachine, until } from "../machines/testi
 import { McpSession } from "../mcp/protocol.js";
 import { miniAppTools } from "../mcp/tools/miniApps.js";
 import { openStore } from "../store/index.js";
+import { listProcesses } from "../system/processes.js";
 import { answerAppRequest } from "./appServer.js";
 import { MiniApps, type AppPreview, type AppShot } from "./index.js";
+import { onWindows } from "../testing.js";
 
 const electron = (() => {
   try {
@@ -95,12 +97,14 @@ const isAlive = (pid: number) => {
     return false;
   }
 };
-const workers = () =>
-  Bun.spawnSync(["pgrep", "-f", join(bundle, "worker.cjs")]).stdout.toString().split("\n").filter(Boolean).map(Number).filter(isAlive);
+const workers = async () => (await listProcesses()).filter(({ pid, command }) => command.includes(join(bundle, "worker.cjs")) && isAlive(pid));
 /** Waits for the end itself, however long a busy machine takes; one that never comes fails the test by its time. */
 const allWorkersEnd = async () => {
-  while (workers().length > 0) await Bun.sleep(50);
+  while ((await workers()).length > 0) await Bun.sleep(50);
 };
+
+/** Longer than it takes to list the processes, which on Windows is seconds. */
+const IDLE_MS = onWindows ? 10_000 : 1_500;
 
 describe.skipIf(!electron)("an app on another machine", () => {
   async function twoMachines() {
@@ -202,17 +206,17 @@ describe.skipIf(!electron)("a mini app", () => {
   });
 
   test("stops when nobody uses it, starts again by itself, and is gone when oren quits", async () => {
-    const { apps, seen } = setup({ idleMs: 1_500 });
+    const { apps, seen } = setup({ idleMs: IDLE_MS });
     const { id } = await make(apps);
     await apps.start(id);
-    expect(workers()).toHaveLength(1);
+    expect(await workers()).toHaveLength(1);
     await allWorkersEnd();
     expect(apps.get(id).state).toBe("stopped");
     expect(await ask(apps, id, "all")).toEqual([]);
     apps.stop();
     await allWorkersEnd();
     expect(seen.map(({ state }) => state).slice(-2)).toEqual(["running", "stopped"]);
-  });
+  }, 60_000);
 
   test("one that can't start says why, and starts once it is mended", async () => {
     const { apps, home, seen } = setup();
