@@ -8,7 +8,7 @@ import { describe, expect, test } from "bun:test";
 
 import type { PromptResponse } from "@agentclientprotocol/sdk";
 
-import { harness, newThread, replyScript, type FakeAgent, type Script } from "./testing.js";
+import { harness, newThread, replyScript, waitFor, type FakeAgent, type Script } from "./testing.js";
 
 const IDLE_MS = 40;
 const pastIdle = () => new Promise((resolve) => setTimeout(resolve, IDLE_MS * 3));
@@ -53,6 +53,29 @@ describe("idle agents", () => {
     await done;
     await pastIdle();
     expect(spy.closed).toHaveLength(1);
+  });
+
+  test("an unused thread's session is closed while another thread works, and its next turn resumes it", async () => {
+    let finish: (response: PromptResponse) => void = () => {};
+    const script: Script = (events, acp, prompt) => (prompt.includes("long") ? new Promise((resolve) => (finish = resolve)) : replyScript(events, acp, prompt));
+    const { core, agents, ended } = harness(script, undefined, { agentIdleMs: IDLE_MS });
+    const [quiet, working] = [await newThread(core), await newThread(core)];
+
+    let done = ended(quiet);
+    await core.call("session.send", { sessionId: quiet, input: "hi" });
+    await done;
+    const worked = ended(working);
+    await core.call("session.send", { sessionId: working, input: "a long job" });
+    await waitFor(() => agents[0]!.calls.includes("close acp-1"));
+
+    done = ended(quiet);
+    await core.call("session.send", { sessionId: quiet, input: "again" });
+    await done;
+    expect(agents).toHaveLength(1);
+    expect(agents[0]!.calls.slice(agents[0]!.calls.indexOf("close acp-1"))).toEqual(["close acp-1", "reopen acp-1", "prompt acp-1"]);
+    expect(agents[0]!.calls).not.toContain("close acp-2");
+    finish({ stopReason: "end_turn" });
+    await worked;
   });
 
   test("a usage read asks only the agent named, and a stopped one answers from its last report", async () => {

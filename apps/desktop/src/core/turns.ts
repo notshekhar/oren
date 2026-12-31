@@ -11,11 +11,9 @@ import { randomUUID } from "node:crypto";
 import type { ContentBlock, McpServer, PromptResponse } from "@agentclientprotocol/sdk";
 import type { TeamEntryMeta, TranscriptMessage } from "@oren/transcript";
 
-import type { Agent, McpTransports, OpenedSession, SessionMeta, SessionOpen } from "../acp/connection.js";
+import type { McpTransports, SessionMeta, SessionOpen } from "../acp/connection.js";
 import { imageFinderFor } from "../acp/generatedImages.js";
 import { kindOf } from "../agents/registry.js";
-import { OREN_SERVER_NAME } from "../mcp/host.js";
-import { OREN_INSTRUCTIONS } from "../mcp/instructions.js";
 
 import type { Store } from "../store/index.js";
 import { changesFor, splitModelId } from "./agentOptions.js";
@@ -33,6 +31,7 @@ import { adapterAfterStop } from "./stuckStop.js";
 import { knownOptions, rememberOptions } from "./knownOptions.js";
 import type { LiveSessions } from "./live.js";
 import { NativeSubagents } from "./nativeSubagents.js";
+import { instructionsFor, openAgentSession } from "./openAgentSession.js";
 import { threadFolder, type TurnCheckpointer } from "./turnCheckpoints.js";
 
 export interface SendParams {
@@ -218,6 +217,11 @@ export class Turns {
    */
   busyOn(agentId: string): boolean {
     return this.#channelsOn(agentId).some(isBusy);
+  }
+
+  /** Whether closing the thread's agent session would cut something off, its subagents' work and what is queued too. */
+  usesSession(channel: SessionChannel): boolean {
+    return isBusy(channel) || this.hasQueued(channel.sessionId) || this.#subagents.runningChildren(channel.sessionId).length > 0;
   }
 
   #channelsOn(agentId: string): SessionChannel[] {
@@ -672,27 +676,4 @@ function turnEndOf(response: PromptResponse | undefined, error: unknown): TurnEn
 function isCompactCommand(input: string): boolean {
   const text = input.trim();
   return text === COMPACT_COMMAND || text.startsWith(`${COMPACT_COMMAND} `);
-}
-
-/** oren's instructions go with oren's server: a thread that opens without it hears nothing about its tools. */
-function instructionsFor(servers: readonly McpServer[]): string | undefined {
-  return servers.some((server) => server.name === OREN_SERVER_NAME) ? OREN_INSTRUCTIONS : undefined;
-}
-
-/**
- * Re-opens the agent's previous session when there is one, else (or when
- * that fails) opens a new one — and says which, since a new session needs
- * the whole thread told to it.
- */
-async function openAgentSession(
-  agent: Agent,
-  cwd: string,
-  previous: string | null,
-  open: SessionOpen,
-): Promise<OpenedSession & { readonly resumed: boolean }> {
-  if (previous !== null) {
-    const reopened = await agent.reopenSession(previous, cwd, open).catch(() => null);
-    if (reopened) return { ...reopened, resumed: true };
-  }
-  return { ...(await agent.newSession(cwd, open)), resumed: false };
 }

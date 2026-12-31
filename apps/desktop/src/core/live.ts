@@ -98,6 +98,11 @@ export class LiveSessions {
     return this.#sessions.get(id)?.transcript.running === true;
   }
 
+  /** When the thread was last read or written; undefined for one not in memory. */
+  usedAt(id: string): number | undefined {
+    return this.#sessions.get(id)?.usedAt;
+  }
+
   emit(id: string, event: TranscriptEvent): void {
     const live = this.get(id);
     live.seq += 1;

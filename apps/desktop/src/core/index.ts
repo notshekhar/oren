@@ -28,10 +28,11 @@ import { orenTools } from "../mcp/tools/index.js";
 import type { OrenTool } from "../mcp/protocol.js";
 import type { Skills } from "../skills/index.js";
 import type { ArtifactRow, Store } from "../store/index.js";
-import { AgentPool, type ConnectAgent } from "./agentPool.js";
+import { AGENT_IDLE_MS, AgentPool, type ConnectAgent } from "./agentPool.js";
 import { sessionMetaFor } from "./agentSettings.js";
 import { promptContext } from "./contextMentions.js";
 import { GoalRunner } from "./goals.js";
+import { IdleSessions } from "./idleSessions.js";
 import { Prompts } from "./prompts.js";
 import { agentHandlers, type AgentHost } from "./handlers/agents.js";
 import { apiHandlers } from "./handlers/apis.js";
@@ -80,7 +81,7 @@ export interface OrenCoreOptions {
   readonly homeCwd: string;
   readonly log?: (line: string) => void;
   readonly now?: () => number;
-  /** How long an unused agent adapter keeps running; AGENT_IDLE_MS by default. */
+  /** How long an unused agent adapter keeps running, and an unused thread its session in one; AGENT_IDLE_MS by default. */
   readonly agentIdleMs?: number;
   /** How long an unused thread stays in memory (core/live.ts). */
   readonly threadIdleMs?: number;
@@ -187,7 +188,12 @@ export class OrenCore extends EventEmitter<{ notification: [Notification] }> {
     const sessionMeta = (agentId: string) =>
       sessionMetaFor(kind(agentId), options.store.settings, skills?.setup(kind(agentId)));
     const messageImages = new MessageImages(options.attachmentsRoot);
-    const turns = new Turns({
+    const idleMs = options.agentIdleMs ?? AGENT_IDLE_MS;
+    const idleSessions = new IdleSessions({
+      idleMs,
+      inUse: (channel) => turns.usesSession(channel) || (options.now ?? Date.now)() - (this.#live.usedAt(channel.sessionId) ?? 0) < idleMs,
+    });
+    const turns: Turns = new Turns({
       store: options.store,
       messageImages,
       live: this.#live,
@@ -203,6 +209,8 @@ export class OrenCore extends EventEmitter<{ notification: [Notification] }> {
         recovery.turnEnded(sessionId, end);
         subthreads?.turnEnded(sessionId);
         goals.turnEnded(sessionId, end);
+        const channel = turns.channel(sessionId);
+        if (channel) idleSessions.watch(channel);
       },
       promptContext: (input) => promptContext(options.store, input),
       checkpoints: new TurnCheckpoints({ store: options.store, live: this.#live, log, ...(options.now ? { now: options.now } : {}) }),
