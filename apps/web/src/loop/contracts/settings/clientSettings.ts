@@ -75,7 +75,7 @@ export const ClientSettingsSchema = Schema.Struct({
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_TIMESTAMP_FORMAT)),
   ),
   wordWrap: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
-  /** The app's icon while it runs: an id of lib/appIcons.ts. */
+  /** The icon the app wears: an id of lib/appIcons.ts. */
   appIcon: Schema.String.pipe(Schema.withDecodingDefault(Effect.succeed("default"))),
   /** The face beside your messages: a face id, or "custom" for `profileImage`. */
   profileAvatar: Schema.String.pipe(Schema.withDecodingDefault(Effect.succeed("classic"))),

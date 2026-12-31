@@ -33,7 +33,9 @@ import { TERMINAL_PORT_CHANNEL } from "./hostProtocol.js";
 import { PreviewManager, PreviewSessions } from "./preview.js";
 import { connectCore, handleCalls } from "./ipc/coreBridge.js";
 import { connectMachines } from "./ipc/machinesBridge.js";
+import { resolveInstallLayout } from "./updateInstall.js";
 import { AppIcon } from "./window/appIcon.js";
+import { BundleIcon } from "./window/bundleIcon.js";
 import { backgroundAlerts } from "./window/backgroundAlerts.js";
 import type { DoneRow } from "./window/promptNotifier.js";
 import { systemNotifier } from "./window/systemNotification.js";
@@ -214,7 +216,12 @@ const machines = new Machines({
   log: (line) => console.error(`[oren machines] ${line}`),
 });
 const previews = new PreviewManager(new PreviewSessions(machines.source));
-/** On a Mac the Dock's, elsewhere the window's. */
+/** The installed oren.app's icon; a build run from its folder has only Electron's own app. */
+const bundleIcon =
+  process.platform === "darwin" && app.isPackaged
+    ? new BundleIcon({ bundle: resolveInstallLayout(process.execPath, "darwin").root, settings: store.settings })
+    : null;
+/** On a Mac the Dock's and the app's, elsewhere the window's. */
 const appIcon = new AppIcon({
   folder: join(rendererDirectory, "app-icons"),
   settings: store.settings,
@@ -222,6 +229,7 @@ const appIcon = new AppIcon({
     // An empty image gives the Dock the bundle's icon back.
     if (process.platform === "darwin") app.dock?.setIcon(path ?? nativeImage.createEmpty());
     else mainWindow.current?.setIcon(path ?? appIconPath);
+    bundleIcon?.wear(path).catch((cause: unknown) => console.error("[oren] the app could not keep its icon", cause));
   },
 });
 const mainWindow = new MainWindow({ preloadPath, iconPath: () => appIcon.path ?? appIconPath, onLoad: connectTerminalPort });

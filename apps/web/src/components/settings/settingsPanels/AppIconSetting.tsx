@@ -44,7 +44,7 @@ export function AppIconSetting() {
   return (
     <SettingsRow
       {...searchableSetting("app-icon")}
-      description="The icon oren wears while it is open. Some change with the light and dark theme."
+      description="The icon oren wears. Some change with the light and dark theme."
       resetAction={
         appIcon !== DEFAULT_APP_ICON ? (
           <SettingResetButton label="app icon" onClick={() => updateSettings({ appIcon: DEFAULT_APP_ICON })} />

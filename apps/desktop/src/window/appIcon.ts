@@ -1,9 +1,9 @@
 /**
- * The icon oren wears while it runs, picked in Settings → Appearance.
+ * The icon oren wears, picked in Settings → Appearance.
  *
- * Only the running app's: the bundle keeps its own, since changing a file in
- * it breaks its signature. The window says which picture, as it knows the
- * theme; the last one is kept so a start doesn't show another icon first.
+ * The window says which picture, as it knows the theme; the last one is kept so
+ * a start doesn't show another icon first. bundleIcon.ts keeps it on the app
+ * while oren is closed.
  */
 import { existsSync } from "node:fs";
 import { join } from "node:path";
