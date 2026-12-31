@@ -36,7 +36,7 @@ export interface AgentRow {
   readonly builtin: boolean;
   readonly registryId?: string;
   readonly enabled: boolean;
-  readonly source: "bundled" | "path" | "binary" | "npx" | "uvx";
+  readonly source: "bundled" | "path" | "binary" | "npx" | "uvx" | "command";
   readonly version?: string;
   readonly latestVersion?: string;
   readonly updateAvailable: boolean;
@@ -159,6 +159,9 @@ export interface SignInStarted {
 
 export const agentActions = {
   install: (registryId: string) => loopCall<AgentRow>("agents.install", { registryId }),
+  /** An agent the registry doesn't have, by the program that starts it. */
+  addCommand: (agent: { name: string; command: string; args: readonly string[]; env: Record<string, string> }) =>
+    loopCall<AgentRow>("agents.addCommand", agent),
   update: (agentId: string) => loopCall<AgentRow>("agents.update", { agentId }),
   uninstall: (agentId: string) => loopCall("agents.uninstall", { agentId }),
   setEnabled: (agentId: string, enabled: boolean) => loopCall<AgentRow>("agents.setEnabled", { agentId, enabled }),

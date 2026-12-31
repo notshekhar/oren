@@ -4,16 +4,13 @@
  * Each agent shows what it is running (version, and whether a newer one is
  * out), whether it is signed in and as whom, and its actions: sign in (with
  * each method the agent offers), sign out, update, switch off, remove, and
- * add another account of it (AgentAccountDialog), listed under it. A
- * sign-in the agent runs itself can ask for a link to be opened or a code to
- * be entered; those prompts show under the agent.
- *
- * Below, the ACP registry — the public list of agents that speak ACP
- * (Gemini, Copilot, OpenCode, goose, Cursor, …) — with one-click install.
- * Then the agents' own switches (compaction).
+ * add another account of it, listed under it. A sign-in the agent runs itself
+ * can ask for a link to be opened or a code to be entered; those prompts show
+ * under the agent. New agents and accounts come in through "Add agent"
+ * (agents/AddAgentDialog). Below, the agents' own switches (compaction).
  */
-import { ChevronDownIcon, RefreshCwIcon, SearchIcon } from "lucide-react";
-import { useMemo, useState, type ReactNode } from "react";
+import { ChevronDownIcon, PlusIcon, RefreshCwIcon } from "lucide-react";
+import { useState, type ReactNode } from "react";
 
 import { onMachine } from "../../loop/machines";
 import { cn } from "~/lib/utils";
@@ -24,84 +21,22 @@ import {
   canUpdate,
   outdatedAgents,
   type AgentRow,
-  type RegistryAgentRow,
-  useAgentRegistry,
   useAgents,
 } from "../../loop/agents";
 import { currentMachineId } from "../../loop/currentMachine";
-import { openSignInTerminal } from "../../loop/signInTerminal";
-import { iconFromUrl, providerPresentation } from "../../loop/providers";
 import { PromptCards } from "../chat/PromptCard";
 import { Button } from "../ui/button";
-import { Input } from "../ui/input";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { Spinner } from "../ui/spinner";
 import { Switch } from "../ui/switch";
-import { stackedThreadToast, toastManager } from "../ui/toast";
-import { AgentAccountDialog } from "./AgentAccountDialog";
+import { AddAgentDialog } from "./agents/AddAgentDialog";
+import { AgentAccountDialog } from "./agents/AgentAccountDialog";
+import { AgentMark } from "./agents/AgentMark";
+import { headline, STATE_DOT } from "./agents/agentStatus";
+import { startSignIn } from "./agents/startSignIn";
 import { SignInTerminalDialog } from "./SignInTerminalDialog";
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
-
-function reportError(title: string, cause: unknown) {
-  toastManager.add(
-    stackedThreadToast({
-      type: "error",
-      title,
-      description: cause instanceof Error ? cause.message : String(cause),
-    }),
-  );
-}
-
-export function AgentMark({ id, icon, className }: { id: string; icon?: string | undefined; className?: string }) {
-  const Mark = icon ? iconFromUrl(icon) : providerPresentation(id).icon;
-  const name = providerPresentation(id).label;
-  return (
-    <span
-      className={cn(
-        "flex size-8 shrink-0 items-center justify-center rounded-lg border border-border/60 bg-muted/30 text-foreground/80",
-        className,
-      )}
-    >
-      {Mark ? <Mark className="size-4" /> : <span className="text-[11px] font-medium">{name.slice(0, 2)}</span>}
-    </span>
-  );
-}
-
-const STATE_DOT: Record<AgentRow["state"], string> = {
-  ready: "bg-emerald-500",
-  "not-required": "bg-emerald-500",
-  "signed-out": "bg-amber-500",
-  unknown: "bg-muted-foreground/50",
-  error: "bg-destructive",
-  off: "bg-muted-foreground/30",
-};
-
-function accountLine(agent: AgentRow): string | null {
-  const active = agent.accounts.filter((account) => account.active !== false);
-  const account = active[0] ?? agent.accounts[0];
-  if (!account) return null;
-  const who = account.email ?? account.name ?? account.organization ?? account.description;
-  return who ? `${account.label} · ${who}` : account.label;
-}
-
-function headline(agent: AgentRow, checking: boolean): string {
-  if (agent.busy) return agent.busy;
-  switch (agent.state) {
-    case "off":
-      return "Off: not offered for new threads";
-    case "ready":
-      return accountLine(agent) ? `Signed in · ${accountLine(agent)}` : "Signed in";
-    case "not-required":
-      return "Ready, no sign-in needed";
-    case "signed-out":
-      return "Not signed in";
-    case "error":
-      return "Couldn't start";
-    default:
-      // The agent doesn't report sign-in (no `auth/status`): a turn will say.
-      return checking ? "Checking…" : agent.authMethods.length > 0 ? "Installed · sign-in not reported" : "Ready";
-  }
-}
+import { reportSettingsError } from "./settingsErrors";
 
 function versionLabel(agent: AgentRow): ReactNode {
   if (!agent.version) return null;
@@ -121,33 +56,23 @@ const SOURCE_LABEL: Record<AgentRow["source"], string> = {
   binary: "from the ACP registry",
   npx: "from the ACP registry · npm",
   uvx: "from the ACP registry · uv",
+  command: "your own command",
 };
 
-/** Starts a sign-in and, for one that runs in a terminal, opens it or says where to finish it. */
-async function startSignIn(agent: AgentRow, methodId: string): Promise<void> {
-  const { terminal, script, cwd } = await agentActions.signIn(agent.id, methodId);
-  if (!terminal) return;
-  if (script && cwd) return openSignInTerminal(agent, { script, cwd });
-  const elsewhere = currentMachineId() !== null;
-  toastManager.add(
-    stackedThreadToast({
-      type: "info",
-      title: `Finish signing in to ${agent.name} in Terminal${elsewhere ? " on that machine" : ""}`,
-      description: elsewhere ? "Then choose Check again here." : "oren checks again when you come back.",
-    }),
-  );
-}
-
-/** A new account signs in straight away when its agent has one way to: the reason it was added. */
-function signInNewAccount(row: AgentRow) {
-  const method = row.authMethods.length === 1 ? row.authMethods[0] : undefined;
-  if (row.state !== "signed-out" || !method) return;
-  startSignIn(row, method.id).catch((cause: unknown) => reportError(`Couldn't sign in to ${row.name}`, cause));
-}
-
-function AgentCard({ agent, base, checking }: { agent: AgentRow; base?: AgentRow | undefined; checking: boolean }) {
+function AgentCard({
+  agent,
+  base,
+  checking,
+  onAddAccount,
+}: {
+  agent: AgentRow;
+  /** The agent this one is an account of. */
+  base?: AgentRow | undefined;
+  checking: boolean;
+  onAddAccount: (agent: AgentRow) => void;
+}) {
   const [pending, setPending] = useState<string | null>(null);
-  const [dialog, setDialog] = useState<"add" | "edit" | null>(null);
+  const [editing, setEditing] = useState(false);
   const busy = pending !== null || agent.busy !== undefined;
   const isAccount = agent.account !== undefined;
 
@@ -156,7 +81,7 @@ function AgentCard({ agent, base, checking }: { agent: AgentRow; base?: AgentRow
     try {
       await action();
     } catch (cause) {
-      reportError(failure, cause);
+      reportSettingsError(failure, cause);
     } finally {
       setPending(null);
     }
@@ -251,7 +176,7 @@ function AgentCard({ agent, base, checking }: { agent: AgentRow; base?: AgentRow
               ) : null}
               {isAccount ? (
                 <>
-                  <MenuItem onClick={() => setDialog("edit")}>Edit account…</MenuItem>
+                  <MenuItem onClick={() => setEditing(true)}>Edit account…</MenuItem>
                   <MenuItem
                     onClick={() =>
                       void run("Removing…", () => agentActions.removeAccount(agent.id), `Couldn't remove ${agent.name}`)
@@ -261,7 +186,7 @@ function AgentCard({ agent, base, checking }: { agent: AgentRow; base?: AgentRow
                   </MenuItem>
                 </>
               ) : (
-                <MenuItem onClick={() => setDialog("add")}>Add account…</MenuItem>
+                <MenuItem onClick={() => onAddAccount(agent)}>Add account…</MenuItem>
               )}
               {!isAccount && agent.source !== "path" && (!agent.builtin || agent.source !== "bundled") ? (
                 <MenuItem
@@ -293,124 +218,7 @@ function AgentCard({ agent, base, checking }: { agent: AgentRow; base?: AgentRow
         </div>
       </div>
       <PromptCards sessionId={agentPromptSession(agent.id)} className="mt-3 ml-11 flex flex-col gap-2" />
-      {dialog ? (
-        <AgentAccountDialog
-          agent={base ?? agent}
-          {...(dialog === "edit" ? { account: agent } : {})}
-          open
-          onOpenChange={(open) => {
-            if (!open) setDialog(null);
-          }}
-          onAdded={signInNewAccount}
-        />
-      ) : null}
-    </div>
-  );
-}
-
-function RegistryRow({ agent }: { agent: RegistryAgentRow }) {
-  const [installing, setInstalling] = useState(false);
-  const install = async () => {
-    setInstalling(true);
-    try {
-      await agentActions.install(agent.registryId);
-      toastManager.add(stackedThreadToast({ type: "success", title: `${agent.name} added`, description: "Pick it from the model picker." }));
-    } catch (cause) {
-      reportError(`Couldn't install ${agent.name}`, cause);
-    } finally {
-      setInstalling(false);
-    }
-  };
-  const link = agent.website ?? agent.repository;
-  return (
-    <div className="flex items-start gap-3 rounded-xl px-3 py-2.5 sm:px-4" data-registry-agent={agent.registryId}>
-      <AgentMark id={agent.id} icon={agent.icon} className="size-7 rounded-md" />
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-2">
-          <span className="truncate text-sm font-medium text-foreground">{agent.name}</span>
-          <span className="text-xs tabular-nums text-muted-foreground/80">v{agent.version}</span>
-        </div>
-        {agent.description ? (
-          <p className="line-clamp-2 text-[13px] leading-[1.45] text-muted-foreground/80">{agent.description}</p>
-        ) : null}
-        {link ? (
-          <a className="text-[11px] text-muted-foreground/80 hover:text-foreground hover:underline" href={link} target="_blank" rel="noreferrer">
-            {link.replace(/^https?:\/\//, "")}
-          </a>
-        ) : null}
-      </div>
-      <div className="shrink-0">
-        {agent.installed ? (
-          <span className="text-xs text-muted-foreground">Added</span>
-        ) : !agent.distribution ? (
-          <span className="text-xs text-muted-foreground/80">Not for this computer</span>
-        ) : (
-          <Button size="xs" variant="outline" disabled={installing} onClick={() => void install()}>
-            {installing ? <Spinner className="size-3" /> : null}
-            {installing ? "Installing…" : "Install"}
-          </Button>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function AddAgents() {
-  const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState("");
-  const { agents, error, reload } = useAgentRegistry(open);
-  const shown = useMemo(() => {
-    const needle = query.trim().toLowerCase();
-    const list = agents ?? [];
-    if (!needle) return list;
-    return list.filter((agent) =>
-      [agent.name, agent.registryId, agent.description ?? ""].some((text) => text.toLowerCase().includes(needle)),
-    );
-  }, [agents, query]);
-
-  if (!open) {
-    return (
-      <SettingsRow
-        title="Add an agent"
-        description="Install any agent from the ACP registry: Gemini CLI, GitHub Copilot, OpenCode, Cursor, goose, Qwen Code and more."
-        control={
-          <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
-            Browse agents
-          </Button>
-        }
-      />
-    );
-  }
-
-  return (
-    <div className="space-y-1">
-      <div className="flex items-center gap-2 px-3 pb-2 sm:px-4">
-        <div className="relative flex-1">
-          <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground/80" />
-          <Input
-            autoFocus
-            className="ps-8"
-            placeholder="Search the ACP registry"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-          />
-        </div>
-        <Button size="icon-sm" variant="ghost" aria-label="Reload the registry" onClick={() => void reload(true)}>
-          <RefreshCwIcon className="size-3.5" />
-        </Button>
-      </div>
-      {error ? <p className="px-3 text-sm text-destructive sm:px-4">Couldn't read the ACP registry: {error}</p> : null}
-      {agents === null && !error ? (
-        <div className="flex items-center gap-2 px-3 py-2 text-sm text-muted-foreground sm:px-4">
-          <Spinner className="size-3.5" /> Loading the ACP registry…
-        </div>
-      ) : null}
-      {shown.map((agent) => (
-        <RegistryRow key={agent.registryId} agent={agent} />
-      ))}
-      {agents !== null && shown.length === 0 ? (
-        <p className="px-3 py-2 text-sm text-muted-foreground sm:px-4">No agent matches "{query}".</p>
-      ) : null}
+      {editing && base ? <AgentAccountDialog account={agent} agent={base} onClose={() => setEditing(false)} /> : null}
     </div>
   );
 }
@@ -425,7 +233,7 @@ function UpdateAllButton({ agents }: { agents: readonly AgentRow[] }) {
   const updateAll = async () => {
     for (const [done, agent] of outdated.entries()) {
       setProgress({ done, total: outdated.length });
-      await agentActions.update(agent.id).catch((cause: unknown) => reportError(`Couldn't update ${agent.name}`, cause));
+      await agentActions.update(agent.id).catch((cause: unknown) => reportSettingsError(`Couldn't update ${agent.name}`, cause));
     }
     setProgress(null);
   };
@@ -441,6 +249,8 @@ function UpdateAllButton({ agents }: { agents: readonly AgentRow[] }) {
 export function AgentSettingsPanel() {
   const { settings, set } = useAgentSettings();
   const { agents, checking, reload } = useAgents();
+  const [adding, setAdding] = useState<{ readonly accountOf?: AgentRow } | null>(null);
+  const addAccount = (accountOf: AgentRow) => setAdding({ accountOf });
 
   return (
     <SettingsPageContainer>
@@ -454,6 +264,10 @@ export function AgentSettingsPanel() {
               {checking ? <Spinner className="size-3" /> : <RefreshCwIcon className="size-3.5" />}
               Check all
             </Button>
+            <Button size="xs" variant="outline" disabled={agents === null} onClick={() => setAdding({})}>
+              <PlusIcon className="size-3.5" />
+              Add agent
+            </Button>
           </div>
         }
       >
@@ -465,16 +279,14 @@ export function AgentSettingsPanel() {
           agents
             .filter((agent) => agent.account === undefined)
             .flatMap((agent) => [
-              <AgentCard key={agent.id} agent={agent} checking={checking} />,
+              <AgentCard key={agent.id} agent={agent} checking={checking} onAddAccount={addAccount} />,
               ...agents
                 .filter((account) => account.account?.agentId === agent.id)
-                .map((account) => <AgentCard key={account.id} agent={account} base={agent} checking={checking} />),
+                .map((account) => (
+                  <AgentCard key={account.id} agent={account} base={agent} checking={checking} onAddAccount={addAccount} />
+                )),
             ])
         )}
-      </SettingsSection>
-
-      <SettingsSection id="add-agents" title="Add agents">
-        <AddAgents />
       </SettingsSection>
 
       <SettingsSection id="compaction" title="Compaction">
@@ -493,6 +305,9 @@ export function AgentSettingsPanel() {
           />
         ))}
       </SettingsSection>
+      {adding && agents ? (
+        <AddAgentDialog accountOf={adding.accountOf} agents={agents} checking={checking} onClose={() => setAdding(null)} />
+      ) : null}
       <SignInTerminalDialog />
     </SettingsPageContainer>
   );

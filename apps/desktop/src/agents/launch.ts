@@ -8,6 +8,7 @@
  * would start Node instead. So the user's own `node` comes first, and
  * Electron-as-Node is the fallback for a machine without one.
  */
+import { commandFile } from "./commandAgents.js";
 import { agentEnvironment } from "./environment.js";
 import { findOnPath } from "./findOnPath.js";
 import { adapterEntry, type AgentSpec } from "./registry.js";
@@ -36,6 +37,11 @@ export function adapterLaunch(spec: AgentSpec, env: NodeJS.ProcessEnv = agentEnv
     const uvx = findOnPath("uvx", env["PATH"]);
     if (!uvx) throw new Error(`${spec.name} needs uv (https://docs.astral.sh/uv/) — uvx is not on PATH`);
     return { command: uvx, args: [...installed.args], env: merged };
+  }
+  if (installed.distribution === "command") {
+    const file = commandFile(installed.command, env["PATH"]);
+    if (!file) throw new Error(`${spec.name} can't start: there is no program ${installed.command} on this computer`);
+    return { command: file, args: [...installed.args], env: merged };
   }
   return { command: installed.command, args: [...installed.args], env: merged };
 }

@@ -21,7 +21,7 @@ import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Spinner } from "../ui/spinner";
 import { stackedThreadToast, toastManager } from "../ui/toast";
-import { AgentMark } from "./AgentSettingsPanel";
+import { AgentMark } from "./agents/AgentMark";
 import { tildePath } from "./folderLabel";
 import { ImportProjectDialog } from "./ImportProjectDialog";
 import { SettingsPageContainer, SettingsSection } from "./settingsLayout";

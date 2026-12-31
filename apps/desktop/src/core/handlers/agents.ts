@@ -19,6 +19,7 @@ import type { AcpRegistry, RegistryAgent } from "../../agents/acpRegistry.js";
 import { distributionFor } from "../../agents/acpRegistry.js";
 import { accountHomeVariable, removeAccountHome } from "../../agents/accountHome.js";
 import { addAccount, checkedEnv, listAccounts, removeAccountRecord, updateAccount } from "../../agents/accounts.js";
+import { addCommandAgent } from "../../agents/commandAgents.js";
 import { installAgent, pruneVersions } from "../../agents/install.js";
 import { terminalAuthLaunch, type Launch } from "../../agents/launch.js";
 import { detectLocalAgents } from "../../agents/localAgents.js";
@@ -67,7 +68,7 @@ export interface AgentRow {
   readonly registryId?: string;
   readonly enabled: boolean;
   /** Where the running build came from. */
-  readonly source: "bundled" | "path" | "binary" | "npx" | "uvx";
+  readonly source: "bundled" | "path" | "binary" | "npx" | "uvx" | "command";
   readonly version?: string;
   readonly latestVersion?: string;
   readonly updateAvailable: boolean;
@@ -414,6 +415,21 @@ export function agentHandlers(deps: CoreDeps, host: AgentHost): HandlerTable {
           };
         })
         .sort((a, b) => a.name.localeCompare(b.name));
+    },
+
+    /** One the registry doesn't have, by the command that starts it. */
+    "agents.addCommand": async (params) => {
+      const args = params["args"] ?? [];
+      if (!Array.isArray(args) || !args.every((arg) => typeof arg === "string")) throw new Error("args must be a list of text");
+      const agentId = addCommandAgent(
+        settings,
+        { name: requireString(params, "name"), command: requireString(params, "command"), args, env: checkedEnv(params["env"]) },
+        host.env()["PATH"],
+      );
+      host.changed(agentId);
+      void deps.optionsReader.read(agentId);
+      await check(agentId);
+      return row(agentId);
     },
 
     "agents.install": (params) => install(requireString(params, "registryId")),

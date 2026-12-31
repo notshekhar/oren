@@ -236,8 +236,9 @@ export const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "add-agents",
-    title: "Add agents (ACP registry)",
+    title: "Add an agent or account (ACP registry, command)",
     to: "/settings/agents",
+    targetId: "agents",
   },
   {
     id: "compaction",

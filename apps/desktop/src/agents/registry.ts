@@ -13,8 +13,8 @@
  * - **Added from the ACP registry** (Gemini, Copilot, OpenCode, goose, …),
  *   installed under `~/.oren/agents/<id>/<version>` (see install.ts).
  *
- * - **The person's own** (loop), run from wherever they installed it
- *   (localAgents.ts).
+ * - **The person's own**: loop, run from wherever they installed it
+ *   (localAgents.ts), and any other they add by its command (commandAgents.ts).
  *
  * Built-in ids match loop's provider ids for the same agents, so the
  * renderer's provider catalog already knows their names and icons. Registry
@@ -27,11 +27,12 @@ import type { Settings } from "../store/settings.js";
 import { listAccounts, type AgentAccount } from "./accounts.js";
 import { localAgents } from "./localAgents.js";
 
-/** An agent installed from the ACP registry: how to start it. */
+/** An agent the person added, from the ACP registry or by its own command (commandAgents.ts): how to start it. */
 export interface InstalledAgent {
-  readonly registryId: string;
-  readonly version: string;
-  readonly distribution: "binary" | "npx" | "uvx";
+  /** Absent for a command of the person's own, like its version. */
+  readonly registryId?: string;
+  readonly version?: string;
+  readonly distribution: "binary" | "npx" | "uvx" | "command";
   /** An executable, or a Node script when `node` is set. */
   readonly command: string;
   readonly args: readonly string[];
@@ -140,7 +141,7 @@ export function listAgents(settings: Settings): AgentSpec[] {
       name: record.name,
       ...(record.description ? { description: record.description } : {}),
       ...(record.icon ? { icon: record.icon } : {}),
-      registryId: record.registryId,
+      ...(record.registryId ? { registryId: record.registryId } : {}),
       builtin: false,
       installed: record,
     }));
