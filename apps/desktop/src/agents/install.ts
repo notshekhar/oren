@@ -2,7 +2,7 @@
  * Installs an agent from the ACP registry under `<root>/<agentId>/<version>`.
  *
  * - **binary**: the release archive for this machine, checked against the
- *   registry's sha256, unpacked with the system's `tar`/`unzip`.
+ *   registry's sha256, unpacked with the system's own tools (system/archives.ts).
  * - **npx**: the exact package version, installed with npm (bun when there
  *   is no npm) into the folder — not run through `npx`, whose cache can
  *   half-install and then fail every launch (see registry.ts).
@@ -16,6 +16,8 @@ import { basename, dirname, join } from "node:path";
 import { promisify } from "node:util";
 
 import { distributionFor, type RegistryAgent } from "./acpRegistry.js";
+import { isArchive, unpackArchive } from "../system/archives.js";
+import { runnable } from "../system/runnable.js";
 import { findOnPath } from "./findOnPath.js";
 import type { InstalledAgent } from "./registry.js";
 
@@ -48,9 +50,11 @@ function isNodeScript(path: string): boolean {
 
 async function installNpmPackage(spec: string, dir: string, env: NodeJS.ProcessEnv): Promise<void> {
   writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "oren-agent", private: true }, null, 2));
-  const npm = findOnPath(process.platform === "win32" ? "npm.cmd" : "npm", env["PATH"]);
+  const npm = findOnPath("npm", env["PATH"]);
   if (npm) {
-    await run(npm, ["install", "--no-audit", "--no-fund", "--omit=dev", "--prefix", dir, spec], {
+    const { command, args, options } = runnable(npm, ["install", "--no-audit", "--no-fund", "--omit=dev", "--prefix", dir, spec]);
+    await run(command, args, {
+      ...options,
       cwd: dir,
       env,
       timeout: INSTALL_TIMEOUT_MS,
@@ -58,9 +62,9 @@ async function installNpmPackage(spec: string, dir: string, env: NodeJS.ProcessE
     });
     return;
   }
-  const bun = findOnPath(process.platform === "win32" ? "bun.exe" : "bun", env["PATH"]);
+  const bun = findOnPath("bun", env["PATH"]);
   if (bun) {
-    await run(bun, ["add", "--cwd", dir, spec], { cwd: dir, env, timeout: INSTALL_TIMEOUT_MS, maxBuffer: 16 * 1024 * 1024 });
+    await run(bun, ["add", "--cwd", dir, spec], { cwd: dir, env, windowsHide: true, timeout: INSTALL_TIMEOUT_MS, maxBuffer: 16 * 1024 * 1024 });
     return;
   }
   throw new Error("Installing this agent needs npm (Node.js) or bun on PATH");
@@ -83,15 +87,6 @@ async function download(url: string, fetchImpl: typeof fetch): Promise<Buffer> {
   const response = await fetchImpl(url, { redirect: "follow", signal: AbortSignal.timeout(INSTALL_TIMEOUT_MS) });
   if (!response.ok) throw new Error(`Download failed (${response.status}): ${url}`);
   return Buffer.from(await response.arrayBuffer());
-}
-
-async function unpack(archive: string, dir: string): Promise<void> {
-  if (/\.zip$/i.test(archive)) {
-    await run("unzip", ["-q", "-o", archive, "-d", dir], { timeout: INSTALL_TIMEOUT_MS });
-  } else if (/\.(tar\.gz|tgz|tar\.xz|tar\.bz2|tar)$/i.test(archive)) {
-    await run("tar", ["-xf", archive, "-C", dir], { timeout: INSTALL_TIMEOUT_MS });
-  }
-  // Anything else is the executable itself, already where it belongs.
 }
 
 export async function installAgent(agent: RegistryAgent, options: InstallOptions): Promise<InstalledAgent> {
@@ -126,7 +121,8 @@ export async function installAgent(agent: RegistryAgent, options: InstallOptions
       const archivePath = join(dir, archiveName);
       writeFileSync(archivePath, bytes);
       progress(`Unpacking ${agent.name}…`);
-      await unpack(archivePath, dir);
+      // Anything else is the executable itself, already where it belongs.
+      if (isArchive(archivePath)) await unpackArchive(archivePath, dir, { timeout: INSTALL_TIMEOUT_MS });
       const command = join(dir, target.cmd.replace(/^\.\//, ""));
       if (!existsSync(command)) throw new Error(`${agent.name}'s archive has no ${target.cmd}`);
       chmodSync(command, 0o755);
@@ -143,7 +139,7 @@ export async function installAgent(agent: RegistryAgent, options: InstallOptions
     }
 
     const { pkg } = distribution;
-    if (!findOnPath(process.platform === "win32" ? "uvx.exe" : "uvx", options.env["PATH"])) {
+    if (!findOnPath("uvx", options.env["PATH"])) {
       throw new Error(`${agent.name} needs uv — install it from https://docs.astral.sh/uv/ and try again`);
     }
     rmSync(dir, { recursive: true, force: true });

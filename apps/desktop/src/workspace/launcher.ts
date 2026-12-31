@@ -15,8 +15,11 @@ import { execFile, spawn } from "node:child_process";
 import { access, readdir } from "node:fs/promises";
 import { constants } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { isAbsolute, join } from "node:path";
 import { promisify } from "node:util";
+
+import { findOnPath } from "../agents/findOnPath";
+import { runnable } from "../system/runnable";
 
 const run = promisify(execFile);
 
@@ -149,17 +152,17 @@ async function findInApplicationBundles(command: string): Promise<string | null>
 /**
  * Which of `commands` are runnable, mapped to their resolved paths.
  *
- * Uses `which`/`where` rather than walking PATH by hand so shims, aliases in
- * `/usr/local/bin`, and Windows' `.cmd` wrappers all resolve the way the
- * shell would actually run them — then, on macOS, falls back to the launchers
- * inside installed .app bundles.
+ * Uses `which` rather than walking PATH by hand so shims and aliases in
+ * `/usr/local/bin` resolve the way the shell would actually run them — then,
+ * on macOS, falls back to the launchers inside installed .app bundles. Not
+ * `where` on Windows: for `code` it names a Unix script first, which can't run.
  */
 export async function whichCommands(commands: readonly string[]): Promise<Record<string, string | null>> {
-    const finder = process.platform === "win32" ? "where" : "which";
     const entries = await Promise.all(
         [...new Set(commands)].map(async (command) => {
+            if (process.platform === "win32") return [command, findOnPath(command, process.env["PATH"]) ?? null] as const;
             try {
-                const { stdout } = await run(finder, [command], { timeout: WHICH_TIMEOUT_MS });
+                const { stdout } = await run("which", [command], { timeout: WHICH_TIMEOUT_MS });
                 const first = stdout
                     .split("\n")
                     .map((line) => line.trim())
@@ -186,20 +189,15 @@ export async function launch(command: string, args: readonly string[]): Promise<
     // not this machine. Resolving here means a bundled launcher that detection
     // found is also the one that runs; spawning the bare name would ENOENT for
     // exactly the editors the .app fallback exists for.
-    const resolved = command.includes("/") ? command : ((await whichCommands([command]))[command] ?? command);
+    const resolved = isAbsolute(command) ? command : ((await whichCommands([command]))[command] ?? command);
     return spawnDetached(resolved, args, command);
 }
 
 function spawnDetached(command: string, args: readonly string[], label: string): Promise<void> {
     return new Promise((resolve, reject) => {
         let settled = false;
-        const child = spawn(command, [...args], {
-            detached: true,
-            stdio: "ignore",
-            // `code`, `cursor` and friends are .cmd shims on Windows, which
-            // CreateProcess cannot run without a shell.
-            shell: process.platform === "win32",
-        });
+        const start = runnable(command, args);
+        const child = spawn(start.command, start.args, { ...start.options, detached: true, stdio: "ignore" });
         child.on("error", (error) => {
             if (settled) return;
             settled = true;

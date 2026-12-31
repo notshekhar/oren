@@ -21,15 +21,26 @@ curl -fsSL https://raw.githubusercontent.com/notshekhar/oren/main/install.sh | b
 - Linux: installs into `~/.local/share/oren`, adds oren to your application menu,
   and links an `oren-desktop` command into `~/.local/bin`.
 
-Pin a version or remove it:
+**Windows**, in PowerShell
+
+```
+irm https://raw.githubusercontent.com/notshekhar/oren/main/install.ps1 | iex
+```
+
+It installs for you alone, without an administrator, and puts oren in the Start
+menu. Or download `oren-win32-x64.exe` from the releases and run it. The
+installer is not signed, so SmartScreen asks first: **More info → Run anyway**.
+To remove it: Settings → Apps → Installed apps.
+
+Pin a version or remove it on macOS and Linux:
 
 ```
 curl -fsSL https://raw.githubusercontent.com/notshekhar/oren/main/install.sh | bash -s -- --version vX.Y.Z
 curl -fsSL https://raw.githubusercontent.com/notshekhar/oren/main/install.sh | bash -s -- --uninstall
 ```
 
-Builds: `darwin-arm64`, `darwin-x64`, `linux-x64`, `linux-arm64`. The app is
-not notarized; the installer clears macOS's quarantine flag so it opens.
+Builds: `darwin-arm64`, `darwin-x64`, `linux-x64`, `linux-arm64`, `win32-x64`. The
+Mac app is not notarized; the installer clears macOS's quarantine flag so it opens.
 
 Claude Code and Codex come inside the app. You don't need Node or either CLI
 installed — sign in from **Settings → Agents**.

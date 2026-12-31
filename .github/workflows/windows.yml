@@ -1,0 +1,90 @@
+name: windows
+
+# Tests, packages, installs and tries oren on Windows, which only works there.
+# A release runs it (release.yml); pushing the branch `windows` does too.
+on:
+    workflow_call:
+        inputs:
+            version:
+                type: string
+                required: true
+    push:
+        branches:
+            - windows
+
+permissions:
+    contents: read
+
+jobs:
+    windows:
+        name: package (win32-x64)
+        runs-on: windows-latest
+        defaults:
+            run:
+                shell: bash
+        steps:
+            - uses: actions/checkout@v4
+            - uses: oven-sh/setup-bun@v2
+              with:
+                  bun-version: 1.5.0
+            - uses: actions/setup-go@v5
+              with:
+                  go-version-file: apps/desktop/native/tailnet/go.mod
+                  cache-dependency-path: apps/desktop/native/tailnet/go.sum
+            # For what the pet sees and hears of the computer.
+            - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
+              with:
+                  version: 0.17.1
+            - run: bun install --frozen-lockfile
+            - run: choco install innosetup --no-progress -y
+
+            - name: Test
+              id: test
+              continue-on-error: ${{ github.event_name == 'push' && github.ref_name == 'windows' }}
+              run: bun test apps/desktop packages/packaging scripts
+
+            - name: Package
+              working-directory: apps/desktop
+              env:
+                  OREN_VERSION: ${{ inputs.version }}
+              run: bun package.ts win32-x64
+
+            - name: Binaries are Windows', and no agent's program is in
+              working-directory: apps/desktop/release/oren-win32-x64
+              run: |
+                  res="resources/app"
+                  for f in oren.exe "$res/dist/native/oren-tailnet.exe" "$res/node_modules/node-pty/prebuilds/win32-x64/conpty.node"; do
+                    file "$f"
+                    file "$f" | grep -Eq "PE32\+ .*x86-64"
+                  done
+                  if ls -d "$res"/node_modules/@anthropic-ai/claude-agent-sdk-* "$res"/node_modules/@openai/codex-* 2>/dev/null; then
+                    echo "an agent's program was packaged" >&2
+                    exit 1
+                  fi
+
+            - name: Compute sha256
+              working-directory: apps/desktop/release
+              run: sha256sum oren-win32-x64.exe | tee oren-win32-x64.exe.sha256
+
+            # What people get: installed the way they do it, in the PowerShell that
+            # Windows comes with. Twice, so the second replaces an oren that runs.
+            - name: Install
+              working-directory: apps/desktop/release
+              shell: powershell
+              run: ../../../scripts/try-windows-install.ps1
+
+            - name: It works
+              working-directory: apps/desktop
+              run: bun smoke.ts "$LOCALAPPDATA/Programs/oren/oren.exe" release/page.png
+
+            - uses: actions/upload-artifact@v4
+              if: always()
+              with:
+                  name: windows-pictures
+                  path: apps/desktop/release/*.png
+            - uses: actions/upload-artifact@v4
+              with:
+                  name: oren-win32-x64
+                  path: apps/desktop/release/oren-win32-x64.exe*
+                  if-no-files-found: error
+                  retention-days: 14

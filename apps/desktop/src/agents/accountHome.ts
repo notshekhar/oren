@@ -26,7 +26,7 @@
  * Any other agent has no folder oren knows to move; its account starts with
  * the variables the person gives it (e.g. an API key), as in t3code.
  */
-import { lstat, mkdir, readdir, readlink, rm, symlink } from "node:fs/promises";
+import { link, lstat, mkdir, readdir, readlink, rm, stat, symlink } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 
@@ -113,16 +113,27 @@ export function accountHomePath(accountsRoot: string, accountId: string): string
   return join(accountsRoot, accountId);
 }
 
-/** The link at `link` points at `target`, replacing a link that pointed elsewhere; a real file stays. */
-async function ensureLink(target: string, link: string): Promise<void> {
-  const existing = await lstat(link).catch(() => undefined);
+/** The link at `path` points at `target`, replacing a link that pointed elsewhere; a real file stays. */
+async function ensureLink(target: string, path: string): Promise<void> {
+  const existing = await lstat(path).catch(() => undefined);
   if (existing && !existing.isSymbolicLink()) return;
   if (existing) {
-    if (resolve(dirname(link), await readlink(link)) === target) return;
-    await rm(link, { force: true });
+    if (resolve(dirname(path), await readlink(path)) === target) return;
+    await rm(path, { force: true });
   }
-  await mkdir(dirname(link), { recursive: true });
-  await symlink(target, link);
+  await mkdir(dirname(path), { recursive: true });
+  await linkTo(target, path);
+}
+
+/**
+ * Windows lets only administrators, and computers in developer mode, make
+ * symbolic links. Folders have junctions instead. A file gets a hard link: the
+ * same file under a second name, until a program saves it by replacing it.
+ */
+async function linkTo(target: string, path: string): Promise<void> {
+  if (process.platform !== "win32") return symlink(target, path);
+  if ((await stat(target)).isDirectory()) return symlink(target, path, "junction");
+  await symlink(target, path, "file").catch(() => link(target, path));
 }
 
 async function linkShared(shared: string, root: string, paths: readonly string[]): Promise<void> {

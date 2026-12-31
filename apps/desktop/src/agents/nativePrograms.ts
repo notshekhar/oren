@@ -13,7 +13,11 @@ const CODEX_TRIPLES: Readonly<Record<string, string>> = {
   "darwin-x64": "x86_64-apple-darwin",
   "linux-arm64": "aarch64-unknown-linux-musl",
   "linux-x64": "x86_64-unknown-linux-musl",
+  "win32-arm64": "aarch64-pc-windows-msvc",
+  "win32-x64": "x86_64-pc-windows-msvc",
 };
+
+const programFile = (name: string, platform: string) => (platform.startsWith("win32") ? `${name}.exe` : name);
 
 export const CODEX_PROGRAM: ProgramSpec = {
   label: "Codex",
@@ -26,7 +30,7 @@ export const CODEX_PROGRAM: ProgramSpec = {
     // An alias: every platform is a version of `@openai/codex` itself (`0.178.0-darwin-arm64`).
     const version = /^npm:@openai\/codex@(.+)$/.exec(pins[installedAs] ?? "")?.[1];
     const triple = CODEX_TRIPLES[platform];
-    return version && triple ? { name: "@openai/codex", version, installedAs, binary: `vendor/${triple}/bin/codex` } : undefined;
+    return version && triple ? { name: "@openai/codex", version, installedAs, binary: `vendor/${triple}/bin/${programFile("codex", platform)}` } : undefined;
   },
 };
 
@@ -40,7 +44,7 @@ export const CLAUDE_PROGRAM: ProgramSpec = {
     // Linux also has `-musl` builds; Electron itself needs glibc, so oren never runs where they are wanted.
     const name = `@anthropic-ai/claude-agent-sdk-${platform}`;
     const version = pins[name];
-    return version ? { name, version, installedAs: name, binary: "claude" } : undefined;
+    return version ? { name, version, installedAs: name, binary: programFile("claude", platform) } : undefined;
   },
 };
 

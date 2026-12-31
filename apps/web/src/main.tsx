@@ -9,7 +9,7 @@ import "@fontsource/jetbrains-mono/500.css";
 import "./index.css";
 import "./themes/registerSyntaxThemes";
 
-import { isElectron } from "./env";
+import { isElectron, ownsWindowChrome } from "./env";
 import { getRouter } from "./router";
 import {
   syncDocumentElectronPlatformClasses,
@@ -32,7 +32,7 @@ const router = getRouter(history);
 
 installAppActivity();
 
-if (isElectron) {
+if (ownsWindowChrome) {
   syncDocumentElectronPlatformClasses(navigator.platform);
   syncDocumentWindowControlsOverlayClass();
 }

@@ -4,6 +4,10 @@
  * since the page's policy never loads `file://`.
  */
 
+import { isAbsolutePath, pathToUrlPathname, urlPathnameToPath } from "@oren/genui/filePath";
+
+import { baseName } from "./filePaths";
+
 /** Must match the desktop's IMAGE_SCHEME. */
 const IMAGE_SCHEME = "oren-image";
 
@@ -17,24 +21,24 @@ function localPathOf(source: string): string | null {
   const trimmed = source.trim();
   if (trimmed.startsWith("file://")) {
     try {
-      return decodeURIComponent(new URL(trimmed).pathname);
+      return urlPathnameToPath(new URL(trimmed).pathname);
     } catch {
       return null;
     }
   }
-  return trimmed.startsWith("/") && !trimmed.startsWith("//") && !trimmed.includes("\n") ? trimmed : null;
+  return isAbsolutePath(trimmed) && !trimmed.includes("\n") ? trimmed : null;
 }
 
 /** The `oren-image://` URL for an image file on `machineId` (null: this machine), or null when `source` isn't one. */
 export function localImageUrl(source: string, machineId: string | null = null): string | null {
   const path = localPathOf(source);
   if (!path || !IMAGE_FILE.test(path)) return null;
-  return `${IMAGE_SCHEME}://${machineId ?? THIS_MACHINE}${path.split("/").map(encodeURIComponent).join("/")}`;
+  return `${IMAGE_SCHEME}://${machineId ?? THIS_MACHINE}${pathToUrlPathname(path)}`;
 }
 
 /** The file's name, for a preview's caption. */
 export function localImageName(source: string): string {
-  return source.trim().split("/").pop() ?? source;
+  return baseName(source.trim());
 }
 
 /** An agent's own tool for making or changing pictures, by any agent's name for it: `generate_image`, `imagegen`, `x__edit_image`. */

@@ -11,6 +11,7 @@
 import { EventEmitter } from "node:events";
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
+import { basename } from "node:path";
 
 import { paneEnv, paneShell } from "./terminalShell";
 
@@ -367,7 +368,7 @@ export class TerminalManager extends EventEmitter {
         const reason = error instanceof Error ? error.message : String(error);
         session.status = "error";
         session.process = null;
-        this.#record(session, `\r\nfx: could not start a shell in ${session.cwd}\r\n    ${reason}\r\n`);
+        this.#record(session, `\r\noren: could not start a shell in ${session.cwd}\r\n    ${reason}\r\n`);
         // Settles the pane's own status, which would otherwise sit on "starting"
         // waiting for a shell that is never coming.
         this.#emit(session, { type: "exited", exitCode: null, exitSignal: null });
@@ -467,7 +468,7 @@ function snapshotOf(session: Session): TerminalSnapshot {
         history: readHistory(session.history),
         exitCode: session.exitCode,
         exitSignal: session.exitSignal,
-        label: session.cwd.slice(session.cwd.lastIndexOf("/") + 1) || "terminal",
+        label: basename(session.cwd) || "terminal",
         updatedAt: session.updatedAt,
         sequence: session.sequence,
     };

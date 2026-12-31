@@ -76,6 +76,7 @@ export async function withGitSlot<T>(work: () => Promise<T>): Promise<T> {
 export function runGit(cwd: string, args: readonly string[]): Promise<{ stdout: string }> {
     return run("git", [...args], {
         cwd,
+        windowsHide: true,
         timeout: GIT_TIMEOUT_MS,
         maxBuffer: MAX_BUFFER_BYTES,
         // A pager would never return; git turns it off when not a TTY, but an

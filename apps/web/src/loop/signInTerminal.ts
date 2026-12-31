@@ -23,7 +23,10 @@ export interface SignInTerminal {
 
 export const useSignInTerminal = create<{ readonly open: SignInTerminal | null }>(() => ({ open: null }));
 
-const shellQuoted = (path: string) => `'${path.replaceAll("'", `'\\''`)}'`;
+/** The line that runs a script in the machine's own terminal: a POSIX shell, or PowerShell on Windows. */
+export function runScriptLine(path: string): string {
+  return /^[A-Za-z]:/.test(path) ? `& '${path.replaceAll("'", "''")}'` : `'${path.replaceAll("'", `'\\''`)}'`;
+}
 
 export async function openSignInTerminal({ id, name }: AgentRow, { script, cwd }: { script: string; cwd: string }): Promise<void> {
   const machineId = currentMachineId();
@@ -31,7 +34,7 @@ export async function openSignInTerminal({ id, name }: AgentRow, { script, cwd }
   // Terminals belong to threads; this one's exists in name only.
   const threadId = ThreadId.make(`sign-in-${randomHex(8)}`);
   const terminalId = "term-1";
-  await typeInTerminal(currentHost(), { threadId, terminalId, cwd }, `${shellQuoted(script)}\r`);
+  await typeInTerminal(currentHost(), { threadId, terminalId, cwd }, `${runScriptLine(script)}\r`);
   const threadRef = scopeThreadRef(machineId as EnvironmentId, threadId);
   useSignInTerminal.setState({ open: { agentId: id, agentName: name, threadRef, terminalId, cwd } });
 }

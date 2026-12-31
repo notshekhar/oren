@@ -37,6 +37,7 @@ export function gitResult(cwd: string, args: readonly string[], options: GitExec
                     [...args],
                     {
                         cwd,
+                        windowsHide: true,
                         timeout: options.timeoutMs ?? GIT_WRITE_TIMEOUT_MS,
                         maxBuffer: MAX_BUFFER_BYTES,
                         // No pager, no editor, no credential prompt: any of them would

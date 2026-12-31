@@ -38,6 +38,8 @@ function fakeNodePty(name: string, without: readonly string[] = []): string {
     ["prebuilds/linux-arm64/pty.node"],
     ["prebuilds/linux-x64/pty.node"],
     ["prebuilds/win32-x64/conpty.node"],
+    ["prebuilds/win32-x64/conpty.pdb"],
+    ["prebuilds/win32-x64/conpty_console_list.node"],
     ["prebuilds/win32-x64/conpty/conpty.dll"],
   ];
   for (const [path, mode] of files) if (!without.includes(path)) writeFile(root, path, mode);
@@ -75,6 +77,13 @@ describe("stageNodePty", () => {
       "prebuilds/darwin-arm64/spawn-helper",
     ]);
     expect(statSync(join(staged, "prebuilds/darwin-arm64/spawn-helper")).mode & 0o111).not.toBe(0);
+  });
+
+  test("a Windows app gets both bindings, without their debug symbols", async () => {
+    const source = fakeNodePty("windows");
+    const staged = join(scratch, "windows", "staged");
+    await stageNodePty(source, staged, parseTarget("win32-x64"));
+    expect(filesUnder(join(staged, "prebuilds", "win32-x64"))).toEqual(["conpty.node", join("conpty", "conpty.dll"), "conpty_console_list.node"].sort());
   });
 
   test("a target with no binding fails the package instead of shipping a dead terminal", async () => {

@@ -12,8 +12,8 @@ export const PAGE_SCHEME = "oren-page";
 /** The URL's host for this machine's pages; another machine's is its id. */
 export const PAGE_THIS_MACHINE = "local";
 
-/** A page kept with its thread's files. One moved from another machine has a number before its name. */
-export const PAGE_FILE = /^\/(?:[^/\n]+\/)*attachments\/[\w-]+\/(?:\d+-)?page-[\w-]+\.html$/;
+/** A page kept with its thread's files. One moved from another machine has a number before its name. A Windows path is written with forward slashes. */
+export const PAGE_FILE = /^(?:[A-Za-z]:)?\/(?:[^/\n]+\/)*attachments\/[\w-]+\/(?:\d+-)?page-[\w-]+\.html$/;
 
 export const PAGE_MIN_HEIGHT = 40;
 /** A taller page scrolls inside its frame, so one that keeps growing cannot take the thread with it. */

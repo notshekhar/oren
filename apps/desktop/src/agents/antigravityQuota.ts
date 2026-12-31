@@ -113,6 +113,7 @@ export async function readAntigravityQuota(launch: Launch): Promise<QuotaPool[]>
 async function readUsage(command: string, env: NodeJS.ProcessEnv): Promise<QuotaPool[]> {
   const { stdout } = await run(command, ["usage", "--json"], {
     env: { ...env, AGY_CLI_DISABLE_AUTO_UPDATE: "true" },
+    windowsHide: true,
     timeout: READ_TIMEOUT_MS,
   });
   return parseAntigravityUsage(stdout);

@@ -7,13 +7,13 @@
  * drive it against a fake install tree. Nothing here touches Electron.
  */
 import { chmod, mkdir, mkdtemp, stat } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 
 // Every operation on an install tree goes through here — see installFs.ts.
 import { existsSync, readdir, rename, rm } from "./installFs";
 
-/** oren ships for macOS and Linux only. */
-export type Platform = "darwin" | "linux";
+export type Platform = "darwin" | "linux" | "win32";
 
 export type Run = (command: string, args: readonly string[]) => Promise<void>;
 
@@ -22,12 +22,14 @@ export type Run = (command: string, args: readonly string[]) => Promise<void>;
  *
  * `bundle` is macOS: the unit is `oren.app`, a directory, and `execPath` points
  * three levels inside it (`oren.app/Contents/MacOS/oren`). `directory` is Linux,
- * where the unit is the folder holding the executable. Getting this wrong
+ * where the unit is the folder holding the executable. `installer` is
+ * Windows, which locks the files of a running program: there the release is a
+ * setup program that does the replacing once oren has quit. Getting this wrong
  * would replace the wrong directory, so it is derived rather than guessed and
  * it refuses anything that does not look like an install.
  */
 export interface InstallLayout {
-  readonly kind: "bundle" | "directory";
+  readonly kind: "bundle" | "directory" | "installer";
   /** The directory that gets replaced wholesale. */
   readonly root: string;
   /** Where the old copy is moved aside to, so a failure can be undone. */
@@ -42,8 +44,11 @@ export function resolveInstallLayout(execPath: string, platform: Platform): Inst
     return { kind: "bundle", root, backup: `${root}.old` };
   }
   const root = dirname(execPath);
+  if (platform === "win32") return { kind: "installer", root, backup: `${root}.old` };
   return { kind: "directory", root, backup: `${root}.old` };
 }
+
+const INSTALLER_DIR_PREFIX = "oren-installer-";
 
 /**
  * A scratch directory for one update, hidden beside the install.
@@ -51,8 +56,16 @@ export function resolveInstallLayout(execPath: string, platform: Platform): Inst
  * Beside it, not under the OS temp dir: the swap is a `rename`, and a rename
  * cannot cross filesystems — on many Linux systems /tmp is its own tmpfs, so
  * a copy staged there could never be moved into ~/.local/share.
+ *
+ * An installer moves nothing, so its folder is a temporary one. It runs after
+ * oren has quit, so it is the next update that clears it away.
  */
 export async function makeWorkDir(layout: InstallLayout): Promise<string> {
+  if (layout.kind === "installer") {
+    const old = (await readdir(tmpdir())).filter((name) => name.startsWith(INSTALLER_DIR_PREFIX));
+    await Promise.all(old.map((name) => removeTree(join(tmpdir(), name)).catch(() => undefined)));
+    return mkdtemp(join(tmpdir(), INSTALLER_DIR_PREFIX));
+  }
   return mkdtemp(join(dirname(layout.root), `.${basename(layout.root)}-update-`));
 }
 
@@ -62,7 +75,7 @@ export async function makeWorkDir(layout: InstallLayout): Promise<string> {
  * The archives are not shaped alike (packages/packaging/src/archive.ts): macOS is
  * `ditto --keepParent`, so the zip holds `oren.app` itself, while Linux archives
  * the *contents* of the app directory. So macOS descends one level and Linux
- * does not.
+ * does not. Windows' is the installer, which is run as it is.
  */
 export async function extractRelease(input: {
   readonly archivePath: string;
@@ -70,6 +83,7 @@ export async function extractRelease(input: {
   readonly workDir: string;
   readonly run: Run;
 }): Promise<string> {
+  if (input.platform === "win32") return input.archivePath;
   const out = join(input.workDir, "unpacked");
   await rm(out, { recursive: true, force: true });
   await mkdir(out, { recursive: true });

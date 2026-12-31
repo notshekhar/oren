@@ -62,6 +62,7 @@ export class AndroidEmulators {
     const child = spawn(emulator, ["-avd", avd, "-no-window", "-no-audio", "-no-boot-anim"], {
       env: this.#env(),
       stdio: "ignore",
+      windowsHide: true,
     });
     this.#children.set(avd, child);
     const forget = () => {

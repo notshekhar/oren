@@ -1,5 +1,6 @@
 import type { TranscriptMessage } from "@loop/transcript";
 
+import { baseName } from "../../../lib/filePaths";
 import { localImageName, localImageUrl } from "../../../lib/localImage";
 
 /**
@@ -59,7 +60,7 @@ function splitUserAttachments(raw: string): { text: string; attachments: Readonl
   const attachments: UserAttachment[] = [];
   ATTACHMENT_SENTINEL_RE.lastIndex = 0;
   const text = raw.replace(ATTACHMENT_SENTINEL_RE, (_match, path: string) => {
-    const name = path.slice(path.lastIndexOf("/") + 1);
+    const name = baseName(path);
     const extension = name.slice(name.lastIndexOf(".") + 1).toLowerCase();
     const mimeType = ATTACHMENT_MIME_BY_EXT[extension] ?? "application/octet-stream";
     attachments.push({

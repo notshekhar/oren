@@ -30,10 +30,12 @@ export const DEFAULT_REPO = "notshekhar/oren";
 
 export type Arch = "arm64" | "x64";
 
-/** The release asset for this platform, named exactly as packages/packaging/src/archive.ts emits it. */
+/** An installer on Windows, else the app archived. */
+const ASSET_EXTENSIONS: Readonly<Record<Platform, string>> = { darwin: "zip", linux: "tar.gz", win32: "exe" };
+
+/** The release asset for this platform, named exactly as apps/desktop/package.ts makes it. */
 export function assetNameFor(platform: Platform, arch: Arch): string {
-  const extension = platform === "linux" ? "tar.gz" : "zip";
-  return `oren-${platform}-${arch}.${extension}`;
+  return `oren-${platform}-${arch}.${ASSET_EXTENSIONS[platform]}`;
 }
 
 /**

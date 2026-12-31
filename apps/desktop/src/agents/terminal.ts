@@ -5,6 +5,8 @@
  * macOS: a `.command` script opened with Terminal. It exports only what
  * differs from a normal login shell (PATH, the agent's own variables), runs
  * the command, says how it went, and deletes itself.
+ *
+ * Windows: the same as a .cmd script, in a console window of its own.
  */
 import { execFile } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -45,15 +47,41 @@ export function terminalScript(launch: Launch, title: string, base: NodeJS.Proce
   ].join("\n");
 }
 
+/** `value` inside the quotes of a .cmd script, where only % is still special. */
+const batchText = (value: string): string => value.replaceAll("%", "%%");
+
+export function windowsTerminalScript(launch: Launch, title: string, base: NodeJS.ProcessEnv = process.env): string {
+  return [
+    "@echo off",
+    // The script is UTF-8, and so are the paths in it.
+    "chcp 65001 >nul",
+    `title ${batchText(title)}`,
+    ...exportedEnv(launch, base).map(([key, value]) => `set "${key}=${batchText(value)}"`),
+    'cd /d "%USERPROFILE%"',
+    `call ${[launch.command, ...launch.args].map((part) => `"${batchText(part)}"`).join(" ")}`,
+    "echo.",
+    'if "%errorlevel%"=="0" (echo Done. You can close this and go back to oren.) else (echo Sign-in exited with code %errorlevel%.)',
+    // On one line: cmd reads a script as it runs it, and this one is gone after `del`.
+    '(del "%~f0" & pause)',
+    "",
+  ].join("\r\n");
+}
+
 /** Writes the script a terminal runs, which removes itself after. Resolves with its path. */
 export function writeTerminalScript(launch: Launch, title: string, scratchDir: string): string {
   mkdirSync(scratchDir, { recursive: true });
-  const script = join(scratchDir, `sign-in-${Date.now()}.command`);
-  writeFileSync(script, terminalScript(launch, title), { mode: 0o700 });
+  const isWindows = process.platform === "win32";
+  const script = join(scratchDir, `sign-in-${Date.now()}.${isWindows ? "cmd" : "command"}`);
+  writeFileSync(script, (isWindows ? windowsTerminalScript : terminalScript)(launch, title), { mode: 0o700 });
   return script;
 }
 
 export async function openInTerminal(launch: Launch, title: string, scratchDir: string): Promise<void> {
+  if (process.platform === "win32") {
+    // `start` takes its first quoted word for a title; without one it would take the script.
+    await run("cmd.exe", ["/d", "/c", "start", "oren", writeTerminalScript(launch, title, scratchDir)], { windowsHide: true });
+    return;
+  }
   if (process.platform !== "darwin") {
     throw new Error(`Run this in a terminal to sign in: ${[launch.command, ...launch.args].map(shellQuote).join(" ")}`);
   }

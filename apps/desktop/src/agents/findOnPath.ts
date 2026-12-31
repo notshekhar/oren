@@ -1,17 +1,25 @@
 import { accessSync, constants } from "node:fs";
 import { delimiter, join } from "node:path";
 
-/** The first executable named `name` on PATH. */
-export function findOnPath(name: string, path: string | undefined): string | undefined {
+/** What Windows runs by a bare name. Never the name alone: npm puts a Unix script beside each .cmd. */
+const WINDOWS_ENDINGS = [".exe", ".cmd", ".bat"];
+
+/** The first executable named `name` on PATH; on Windows with the ending it has there. */
+export function findOnPath(name: string, path: string | undefined, platform: NodeJS.Platform = process.platform): string | undefined {
+  const files = platform === "win32" && !/\.\w+$/.test(name) ? WINDOWS_ENDINGS.map((ending) => name + ending) : [name];
   for (const dir of (path ?? "").split(delimiter)) {
     if (!dir) continue;
-    const candidate = join(dir, name);
-    try {
-      accessSync(candidate, constants.X_OK);
-      return candidate;
-    } catch {
-      // Not here; keep looking.
-    }
+    const found = files.map((file) => join(dir, file)).find(isExecutable);
+    if (found) return found;
   }
   return undefined;
+}
+
+function isExecutable(file: string): boolean {
+  try {
+    accessSync(file, constants.X_OK);
+    return true;
+  } catch {
+    return false;
+  }
 }

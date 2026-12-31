@@ -18,7 +18,7 @@
  */
 import { spawn } from "node:child_process";
 import { access, constants } from "node:fs/promises";
-import { join } from "node:path";
+import { isAbsolute, join } from "node:path";
 
 import { baseBranchFor, readGit } from "./git";
 
@@ -118,7 +118,7 @@ function exec(
     onLine?: (stream: "stdout" | "stderr", line: string) => void,
 ): Promise<ExecResult> {
     return new Promise((resolve, reject) => {
-        const child = spawn(command, [...args], { cwd: options.cwd, env: gitEnv() });
+        const child = spawn(command, [...args], { cwd: options.cwd, env: gitEnv(), windowsHide: true });
         let stdout = "";
         let stderr = "";
         let settled = false;
@@ -247,7 +247,7 @@ async function preCommitHook(cwd: string): Promise<string | null> {
     const gitDir = (await readGit(cwd, ["rev-parse", "--git-dir"]))?.trim() || ".git";
     const dir = configured || join(gitDir, "hooks");
     // `git rev-parse --git-dir` is relative to cwd unless it is absolute.
-    const path = join(dir.startsWith("/") ? dir : join(cwd, dir), "pre-commit");
+    const path = join(isAbsolute(dir) ? dir : join(cwd, dir), "pre-commit");
     try {
         await access(path, constants.X_OK);
         return "pre-commit";

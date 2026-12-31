@@ -93,6 +93,11 @@ export interface WorkspaceEntry {
     readonly kind: "file" | "directory";
 }
 
+/** `path` from `root`, always with `/`: how the renderer, git and agents write paths in a project. */
+function slashedRelative(root: string, path: string): string {
+    return relative(root, path).replaceAll(sep, "/");
+}
+
 /** True when `candidate` is inside `root` — the check every path must pass. */
 function isInside(root: string, candidate: string): boolean {
     const rel = relative(root, candidate);
@@ -125,10 +130,10 @@ export async function listWorkspaceEntries(
 
             if (child.isDirectory()) {
                 if (SKIPPED_DIRECTORIES.has(child.name)) continue;
-                entries.push({ path: relative(root, absolute), kind: "directory" });
+                entries.push({ path: slashedRelative(root, absolute), kind: "directory" });
                 queue.push({ directory: absolute, depth: next.depth + 1 });
             } else if (child.isFile()) {
-                entries.push({ path: relative(root, absolute), kind: "file" });
+                entries.push({ path: slashedRelative(root, absolute), kind: "file" });
             }
 
             if (entries.length >= MAX_ENTRIES) {
@@ -220,7 +225,7 @@ export async function readWorkspaceFile(cwd: string, relativePath: string): Prom
 
     return {
         ok: true,
-        relativePath: relative(root, absolute),
+        relativePath: slashedRelative(root, absolute),
         contents: slice.toString("utf8"),
         byteLength: buffer.byteLength,
         truncated: buffer.byteLength > slice.byteLength,
@@ -418,7 +423,7 @@ export async function browseFilesystem(
     // A trailing separator means "inside this directory"; otherwise the last
     // segment is a partial name and the parent is what to list. Tested on the
     // ORIGINAL string: join() drops the trailing separator while expanding.
-    const parent = partialPath.endsWith(sep) ? base : resolve(base, "..");
+    const parent = partialPath.endsWith(sep) || partialPath.endsWith("/") ? base : resolve(base, "..");
 
     let children;
     try {

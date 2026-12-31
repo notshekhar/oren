@@ -9,6 +9,11 @@ describe("localImageUrl", () => {
     expect(localImageUrl("  /tmp/a.webp\n")).toBe("oren-image://local/tmp/a.webp");
   });
 
+  it("serves a Windows path, whichever way its slashes lean", () => {
+    expect(localImageUrl("C:\\Users\\me\\red circle.png")).toBe("oren-image://local/C%3A/Users/me/red%20circle.png");
+    expect(localImageUrl("file:///C:/Users/me/a.png")).toBe("oren-image://local/C%3A/Users/me/a.png");
+  });
+
   it("names the other machine a file is on", () => {
     expect(localImageUrl("/tmp/a.png", "0b1c-studio")).toBe("oren-image://0b1c-studio/tmp/a.png");
   });

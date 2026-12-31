@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 
 import { UpdateManager, type UpdateState } from "./updateManager";
 
@@ -75,6 +75,7 @@ function harness(input?: {
     arch: "x64",
     execPath: join(tempRoot, "oren", "oren"),
     run: async () => undefined,
+    runInstaller: () => undefined,
     restart: (from) => {
       restarted += 1;
       relaunchedFrom.push(from);
@@ -136,6 +137,7 @@ describe("checking", () => {
       execPath: join(tempRoot, "oren", "oren"),
       run: async () => undefined,
       restart: () => {},
+      runInstaller: () => {},
       fetchImpl: (async () => {
         throw new Error("offline");
       }) as unknown as typeof fetch,
@@ -155,6 +157,7 @@ describe("checking", () => {
       execPath: join(tempRoot, "oren", "oren"),
       run: async () => undefined,
       restart: () => {},
+      runInstaller: () => {},
       fetchImpl: (async () => {
         throw new Error("offline");
       }) as unknown as typeof fetch,
@@ -226,6 +229,7 @@ describe("installing", () => {
           await mkdir(out, { recursive: true });
           await writeFile(join(out, "version.txt"), "new");
         },
+        runInstaller: () => {},
         restart: (from) => {
           restarted += 1;
           relaunchedFrom.push(from);
@@ -258,5 +262,32 @@ describe("when updating is switched off", () => {
     await h.manager.install();
     expect(h.states.length).toBe(0);
     expect(h.restarted()).toBe(0);
+  });
+
+  test("on Windows hands the downloaded installer over, and replaces nothing itself", async () => {
+    const run: string[] = [];
+    let restarted = 0;
+    const manager = new UpdateManager({
+      currentVersion: "1.0.0",
+      platform: "win32",
+      arch: "x64",
+      execPath: join(tempRoot, "oren", "oren.exe"),
+      run: async () => undefined,
+      restart: () => {
+        restarted += 1;
+      },
+      runInstaller: (installer) => run.push(installer),
+      fetchImpl: serveRelease("v9.9.9"),
+    });
+    await manager.check();
+    await manager.download();
+    await manager.install();
+    try {
+      expect(run.map((path) => basename(path))).toEqual(["oren-win32-x64.exe"]);
+      expect(await readFile(run[0]!, "utf8")).toBe("body");
+      expect(restarted).toBe(0);
+    } finally {
+      await rm(dirname(run[0]!), { recursive: true, force: true });
+    }
   });
 });

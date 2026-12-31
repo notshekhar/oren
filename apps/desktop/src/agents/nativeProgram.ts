@@ -12,13 +12,12 @@
  * In development the platform package is installed, and nothing happens.
  * Which programs there are, and who uses them: nativePrograms.ts.
  */
-import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { promisify } from "node:util";
 
-const run = promisify(execFile);
+import { unpackArchive } from "../system/archives.js";
+
 const REGISTRY = "https://registry.npmjs.org";
 /** A slow connection still finishes a ~120 MB download inside this. */
 const DOWNLOAD_TIMEOUT_MS = 15 * 60 * 1000;
@@ -226,7 +225,7 @@ async function unpackInto(tarball: Buffer, home: string, version: string): Promi
   try {
     writeFileSync(archive, tarball);
     // npm tarballs hold everything under `package/`.
-    await run("tar", ["-xzf", archive, "-C", staging, "--strip-components=1"], { timeout: DOWNLOAD_TIMEOUT_MS });
+    await unpackArchive(archive, staging, { timeout: DOWNLOAD_TIMEOUT_MS, strip: 1 });
     rmSync(join(home, version), { recursive: true, force: true });
     renameSync(staging, join(home, version));
   } finally {

@@ -45,7 +45,7 @@ export function parseDeviceCode(output: string): { code: string; url: string } |
 
 function spawnGh(args: readonly string[]): ChildProcess {
     try {
-        return spawn("gh", [...args], { env: ghEnv(), stdio: ["pipe", "pipe", "pipe"] });
+        return spawn("gh", [...args], { env: ghEnv(), stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
     } catch {
         throw new Error("The GitHub CLI (gh) is not installed or not on PATH.");
     }

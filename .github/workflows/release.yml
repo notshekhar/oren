@@ -70,7 +70,7 @@ jobs:
     # The per-platform code oren ships is the Tailscale helper, which Go
     # cross-compiles, and node-pty, whose package carries a prebuilt binding for
     # every target (packaging/nodePty.ts keeps the target's). So any host builds
-    # any target and no arm runner is needed. The macOS builds stay on a Mac
+    # any of these targets and no arm runner is needed. The macOS builds stay on a Mac
     # only for `ditto`, which zips a .app with its symlinks and xattrs intact.
     package:
         name: package (${{ matrix.target }})
@@ -183,10 +183,17 @@ jobs:
                   if-no-files-found: error
                   retention-days: 14
 
-    # ─── Job 4: GitHub Release ────────────────────────────────────────────────
+    # ─── Job 4: Windows, whose installer is made and tried on Windows ────────
+    windows:
+        needs: [prepare, check]
+        uses: ./.github/workflows/windows.yml
+        with:
+            version: ${{ needs.prepare.outputs.ver }}
+
+    # ─── Job 5: GitHub Release ────────────────────────────────────────────────
     release:
         name: github-release
-        needs: [prepare, package]
+        needs: [prepare, package, windows]
         runs-on: ubuntu-latest
         steps:
             - uses: actions/download-artifact@v4
@@ -199,7 +206,7 @@ jobs:
               working-directory: release
               run: |
                   : > SHA256SUMS
-                  for f in oren-*.zip oren-*.tar.gz; do
+                  for f in oren-*.zip oren-*.tar.gz oren-*.exe; do
                     [ -e "$f" ] && sha256sum "$f" >> SHA256SUMS
                   done
                   cat SHA256SUMS
@@ -213,5 +220,6 @@ jobs:
                   files: |
                       release/oren-*.zip
                       release/oren-*.tar.gz
+                      release/oren-*.exe
                       release/oren-*.sha256
                       release/SHA256SUMS

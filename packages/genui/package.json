@@ -12,6 +12,7 @@
         "./app": "./src/app.ts",
         "./components": "./src/components.ts",
         "./animate": "./src/animate.ts",
+        "./filePath": "./src/filePath.ts",
         "./submission": "./src/submission.ts"
     },
     "scripts": {

@@ -6,10 +6,15 @@
  * A GUI launch — Finder, Dock, Spotlight — inherits launchd's environment,
  * which has no SHELL at all, so trusting the env alone opened zsh for
  * everyone whatever their real login shell was.
+ *
+ * On Windows it is PowerShell, the new one where it is installed.
  */
 import { platform } from "node:os";
+import { join } from "node:path";
 
 import { loginShell, withoutParentAgentSession } from "../agents/environment";
+import { findOnPath } from "../agents/findOnPath";
+import { runnable, throughCmd, type Runnable } from "../system/runnable";
 
 /**
  * Shells that are known to take `-l` to mean "login shell".
@@ -37,8 +42,25 @@ export interface PaneShell {
 
 /** The login shell, and the flag that makes it run its login files. */
 export function paneShell(): PaneShell {
+    if (platform() === "win32") return { shell: windowsShell(), args: ["-NoLogo"] };
     const shell = loginShell(process.env);
     return { shell, args: loginArgs(shell) };
+}
+
+function windowsShell(): string {
+    const builtIn = join(process.env["SystemRoot"] ?? "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
+    return findOnPath("pwsh", process.env["PATH"]) ?? builtIn;
+}
+
+/**
+ * How `command`, a line out of oren.json, is run without a terminal. On
+ * Windows by cmd.exe, as npm runs its scripts: the PowerShell every computer
+ * has does not know `&&`.
+ */
+export function shellCommand(command: string): Runnable {
+    if (platform() === "win32") return throughCmd(command);
+    const { shell, args } = paneShell();
+    return runnable(shell, [...args, "-c", command]);
 }
 
 /**

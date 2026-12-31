@@ -1,5 +1,5 @@
 /**
- * oren's MCP server, main-process side: a Unix socket the stdio bridge
+ * oren's MCP server, main-process side: a socket the stdio bridge
  * (bridge.ts) connects to, one MCP session per connection.
  *
  * Each thread gets a random token, passed to its agent in the bridge's env.
@@ -7,14 +7,13 @@
  * the thread it belongs to — and an agent can't speak for another thread.
  */
 import { randomBytes } from "node:crypto";
-import { mkdirSync, rmSync } from "node:fs";
 import { createServer, type Server, type Socket } from "node:net";
-import { dirname } from "node:path";
 import { createInterface } from "node:readline";
 
 import type { McpServerStdio } from "@agentclientprotocol/sdk";
 
 import { McpSession, type OrenTool, type ServerInfo } from "./protocol.js";
+import { clearSocket } from "./sockets.js";
 
 /** How the agent starts the bridge: oren's own executable, running bridge.cjs as Node. */
 export interface BridgeCommand {
@@ -47,9 +46,7 @@ export class McpHost {
 
   async start(): Promise<void> {
     const { socketPath } = this.#options;
-    mkdirSync(dirname(socketPath), { recursive: true });
-    // A socket file left by a crash would make listen fail with EADDRINUSE.
-    rmSync(socketPath, { force: true });
+    clearSocket(socketPath);
     const server = createServer((socket) => this.#accept(socket));
     await new Promise<void>((resolve, reject) => {
       server.once("error", reject);
@@ -61,7 +58,7 @@ export class McpHost {
   async stop(): Promise<void> {
     for (const socket of this.#sockets) socket.destroy();
     await new Promise<void>((resolve) => (this.#server ? this.#server.close(() => resolve()) : resolve()));
-    rmSync(this.#options.socketPath, { force: true });
+    clearSocket(this.#options.socketPath);
   }
 
   /** The `oren` entry for a thread's `mcpServers`. */

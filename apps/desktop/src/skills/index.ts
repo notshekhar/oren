@@ -188,6 +188,9 @@ function offKey(agentId: string): string {
   return `skills.off.${agentId}`;
 }
 
+/** Windows lets only administrators make symbolic links, and everybody make junctions. */
+const LINK_TO_FOLDER = process.platform === "win32" ? "junction" : "dir";
+
 /** Makes `dir` hold a link to exactly each of `skills`, and nothing else. */
 function syncLinks(dir: string, skills: readonly FoundSkill[]): void {
   mkdirSync(dir, { recursive: true });
@@ -196,7 +199,7 @@ function syncLinks(dir: string, skills: readonly FoundSkill[]): void {
     if (!wanted.has(name)) unlinkSync(join(dir, name));
   }
   for (const [name, target] of wanted) {
-    if (!isLink(join(dir, name))) symlinkSync(target, join(dir, name), "dir");
+    if (!isLink(join(dir, name))) symlinkSync(target, join(dir, name), LINK_TO_FOLDER);
   }
 }
 

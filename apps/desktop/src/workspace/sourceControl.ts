@@ -51,6 +51,7 @@ export async function gh(
     try {
         const { stdout, stderr } = await run("gh", [...args], {
             ...(options.cwd ? { cwd: options.cwd } : {}),
+            windowsHide: true,
             timeout: options.timeoutMs ?? LOOKUP_TIMEOUT_MS,
             maxBuffer: 8 * 1024 * 1024,
             env: { ...process.env, GH_PAGER: "cat", GH_PROMPT_DISABLED: "1" },
@@ -111,6 +112,7 @@ export async function cloneRepository(input: {
     if (input.remoteUrl) {
         try {
             await run("git", ["clone", input.remoteUrl, input.destinationPath], {
+                windowsHide: true,
                 timeout: TRANSFER_TIMEOUT_MS,
                 env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
             });

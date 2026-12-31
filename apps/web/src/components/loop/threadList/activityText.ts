@@ -1,4 +1,5 @@
 /** What an agent is doing right now, in a few words: "Editing Icons.tsx", "Running git status". */
+import { baseName } from "../../../lib/filePaths";
 import type { LiveTurn } from "../../../loop/handlers/liveTurn";
 import { toolDisplayName } from "../loopToolSummary";
 import { kindIdOf, type VerbGroupKindId } from "../loopVerbGroup";
@@ -14,7 +15,7 @@ function textOf(input: Input, ...keys: string[]): string {
   return "";
 }
 
-const fileName = (input: Input) => textOf(input, "path", "file_path", "filePath").split("/").findLast(Boolean) ?? "";
+const fileName = (input: Input) => baseName(textOf(input, "path", "file_path", "filePath").replace(/[\\/]+$/, ""));
 
 /** The agent's own words for the command when it gave some, else the command without the folder it starts in. */
 function commandOf(input: Input): string {

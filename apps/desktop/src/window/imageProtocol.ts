@@ -8,8 +8,9 @@
  * not found. The web side builds the URLs (apps/web/src/lib/localImage.ts),
  * whose host says which machine has the file: `local`, or another one's id.
  */
+import { isAbsolutePath, urlPathnameToPath } from "@oren/genui/filePath";
 import { protocol, type CustomScheme } from "electron";
-import { extname, isAbsolute } from "node:path";
+import { extname } from "node:path";
 
 import type { SourceOn } from "../machines/source.js";
 
@@ -39,9 +40,9 @@ export function handleImageScheme(sourceOn: SourceOn): void {
 
 async function serveImage(request: Request, sourceOn: SourceOn): Promise<Response> {
   const { host, pathname } = new URL(request.url);
-  const path = decodeURIComponent(pathname);
+  const path = urlPathnameToPath(pathname);
   const type = IMAGE_TYPES[extname(path).toLowerCase()];
-  if (!type || !isAbsolute(path)) return new Response(null, { status: 404 });
+  if (!type || !isAbsolutePath(path)) return new Response(null, { status: 404 });
   const bytes = await sourceOn(host === THIS_MACHINE ? null : host).readFile(path).catch(() => null);
   return bytes ? new Response(new Uint8Array(bytes), { headers: { "content-type": type } }) : new Response(null, { status: 404 });
 }

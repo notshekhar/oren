@@ -2,10 +2,11 @@
  * Packages oren as a desktop app and archives it for a release.
  *
  *     bun package.ts                 # this machine
- *     bun package.ts linux-x64       # any other target, from any host
+ *     bun package.ts linux-x64       # another target; Windows only on Windows
  *
  * build → stage → package → archive.
- * Output: release/oren-<platform>-<arch>/ and release/oren-<platform>-<arch>.{zip,tar.gz}
+ * Output: release/oren-<platform>-<arch>/ and release/oren-<platform>-<arch>.{zip,tar.gz},
+ * or .exe, the installer, for Windows.
  *
  * No asar: the adapters run as separate processes, on the user's `node`,
  * which cannot read inside an asar archive.
@@ -17,6 +18,7 @@ import { fileURLToPath } from "node:url";
 import { archiveApp } from "@oren/packaging/archive";
 import { signBundle, signingIdentityFromEnv } from "@oren/packaging/codesign";
 import { dropExtraLocales } from "@oren/packaging/locales";
+import { makeWindowsInstaller } from "@oren/packaging/windowsInstaller";
 import { hostTarget, parseTarget, targetName, type Target } from "@oren/packaging/target";
 
 import { HEARING_INFO } from "pet-engine/desktop/addon";
@@ -42,7 +44,7 @@ async function electronVersion(): Promise<string> {
 
 /** The packager wants a platform-native icon and silently uses Electron's when handed the wrong one. */
 function iconFor(target: Target): string {
-  return join(repo, "branding", target.platform === "darwin" ? "oren.icns" : "icon-512.png");
+  return join(repo, "branding", { darwin: "oren.icns", linux: "icon-512.png", win32: "oren.ico" }[target.platform]);
 }
 
 async function build(target: Target): Promise<void> {
@@ -66,6 +68,8 @@ async function packageFor(target: Target, version: string): Promise<string> {
     appBundleId: "dev.notshekhar.oren",
     extendInfo: HEARING_INFO,
     icon: iconFor(target),
+    // What Windows says about the program.
+    win32metadata: { CompanyName: "notshekhar", FileDescription: "oren", ProductName: "oren" },
     asar: false,
     prune: false,
     overwrite: true,
@@ -78,10 +82,17 @@ async function packageFor(target: Target, version: string): Promise<string> {
   return appDir;
 }
 
+/** What people download. */
+async function archive(appDir: string, target: Target, version: string): Promise<string> {
+  if (target.platform !== "win32") return archiveApp(appDir, release, target, "oren");
+  return makeWindowsInstaller({ script: join(here, "installer.iss"), version, appDir, outDir: release, name: `oren-${targetName(target)}` });
+}
+
 const target = process.argv[2] ? parseTarget(process.argv[2]) : hostTarget();
+if (target.platform === "win32" && process.platform !== "win32") throw new Error("the Windows installer is made on Windows");
 const version = await appVersion();
 console.log(`▶ oren ${version} for ${targetName(target)}`);
 await build(target);
 const appDir = await packageFor(target, version);
-const archive = await archiveApp(appDir, release, target, "oren");
-console.log(`✓ ${archive} (${(Bun.file(archive).size / 1_000_000).toFixed(1)} MB)`);
+const made = await archive(appDir, target, version);
+console.log(`✓ ${made} (${(Bun.file(made).size / 1_000_000).toFixed(1)} MB)`);

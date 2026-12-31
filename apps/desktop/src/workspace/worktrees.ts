@@ -61,8 +61,10 @@ export function withBranchPrefix(refName: string, prefix: string): string {
 }
 
 /** The repository's top folder, or null outside one. */
-export function repoTop(cwd: string): Promise<string | null> {
-    return gitLine(cwd, ["rev-parse", "--show-toplevel"]);
+export async function repoTop(cwd: string): Promise<string | null> {
+    const top = await gitLine(cwd, ["rev-parse", "--show-toplevel"]);
+    // git writes `C:/code`, and the rest of oren compares it with `C:\code`.
+    return top && resolve(top);
 }
 
 async function requireRepoTop(cwd: string): Promise<string> {
@@ -184,6 +186,6 @@ export async function listWorktrees(cwd: string): Promise<Worktree[]> {
     return out.split("\n\n").flatMap((block) => {
         const path = /^worktree (.+)$/m.exec(block)?.[1];
         const branch = /^branch refs\/heads\/(.+)$/m.exec(block)?.[1];
-        return path && branch ? [{ path, refName: branch }] : [];
+        return path && branch ? [{ path: resolve(path), refName: branch }] : [];
     });
 }

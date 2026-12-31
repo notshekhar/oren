@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { spawn, spawnSync } from "node:child_process";
 
-import { findShellProcess, parseProcessTable, quoteForEval, stopBackgroundShell, type ProcessRow } from "./shellStop";
+import { parseProcessTable, parseWindowsProcesses, type ProcessRow } from "../system/processes";
+import { findShellProcess, quoteForEval, stopBackgroundShell } from "./shellStop";
 
 /** The shape Claude Code gives a background Bash (measured 2026-12-20). */
 function claudeShellLine(command: string): string {
@@ -98,3 +99,11 @@ async function waitFor(check: () => boolean, timeoutMs = 3000): Promise<void> {
     const deadline = Date.now() + timeoutMs;
     while (!check() && Date.now() < deadline) await new Promise((r) => setTimeout(r, 50));
 }
+
+test("parseWindowsProcesses reads PowerShell's list, where a process of the system has no command", () => {
+    const json = '[{"ProcessId":4,"ParentProcessId":0,"CommandLine":null},{"ProcessId":12,"ParentProcessId":11,"CommandLine":"\\"C:\\\\Program Files\\\\nodejs\\\\node.exe\\" x"}]';
+    expect(parseWindowsProcesses(json)).toEqual([
+        { pid: 4, ppid: 0, pgid: 4, command: "" },
+        { pid: 12, ppid: 11, pgid: 12, command: '"C:\\Program Files\\nodejs\\node.exe" x' },
+    ]);
+});

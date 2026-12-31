@@ -81,6 +81,8 @@ export type RipgrepRunner = (root: string, args: readonly string[], stopAfter: n
 export function ripgrepArgs(input: ContentSearchInput, regex: boolean): string[] {
     return [
         "--json",
+        "--path-separator",
+        "/",
         "--max-count",
         String(MAX_MATCHES_PER_FILE),
         "--max-filesize",
@@ -96,7 +98,7 @@ export function ripgrepArgs(input: ContentSearchInput, regex: boolean): string[]
 
 function spawnRipgrep(root: string, args: readonly string[], stopAfter: number): Promise<RipgrepRun | null> {
     return new Promise((done) => {
-        const child = spawn("rg", [...args], { cwd: root, stdio: ["ignore", "pipe", "pipe"] });
+        const child = spawn("rg", [...args], { cwd: root, stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
         const matches: ContentMatch[] = [];
         let stderr = "";
         let pending = "";

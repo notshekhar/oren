@@ -6,6 +6,7 @@
  */
 import { randomUUID } from "node:crypto";
 
+import { withForwardSlashes } from "@oren/genui/filePath";
 import { PAGE_SUBMIT_ATTRIBUTE } from "@oren/genui/page";
 import { formatUiSubmission } from "@oren/genui/submission";
 
@@ -108,7 +109,7 @@ export function pageTools({ files, preview }: PageToolDeps): OrenTool[] {
         const html = await pageOf(args);
         const path = files.keepPiece(sessionId, `page-${randomUUID()}.html`, { bytes: Buffer.from(html), first: true });
         // The renderer draws the page from this path (web: components/loop/page/pageCall.ts).
-        return textResult(`The page is in the thread. It is kept at:\n${path}`);
+        return textResult(`The page is in the thread. It is kept at:\n${withForwardSlashes(path)}`);
       },
     },
   ];

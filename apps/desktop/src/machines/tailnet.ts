@@ -101,6 +101,7 @@ export class TailnetProcess extends EventEmitter<{ state: [TailnetState] }> impl
     const { program, dir, hostname, log } = this.#options;
     const child = spawn(program, ["-dir", dir, "-hostname", hostname, "-port", String(MACHINES_PORT)], {
       env: { ...process.env, OREN_TAILNET_SECRET: this.secret },
+      windowsHide: true,
     });
     this.#child = child;
     this.#set({ state: "starting" });

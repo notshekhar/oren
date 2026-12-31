@@ -22,6 +22,13 @@ describe("pagePathOf", () => {
     expect(pagePathOf(finished(moved))).toBe(moved);
   });
 
+  it("finds one on Windows, and takes no word before a path for a drive", () => {
+    const windows = "C:/Users/a b/.oren/attachments/t/page-0c1d.html";
+    expect(pagePathOf(finished(`It is kept at:\n${windows}`))).toBe(windows);
+    expect(pagePathOf(finished(`path:${PATH}`))).toBe(PATH);
+    expect(pageUrl(windows, null)).toBe("oren-page://local/C%3A/Users/a%20b/.oren/attachments/t/page-0c1d.html");
+  });
+
   it("takes no other file for a page, nor a call that isn't done", () => {
     expect(pagePathOf(finished("/Users/a/site/index.html"))).toBeNull();
     expect(pagePathOf({ ...finished(PATH), isPartial: true })).toBeNull();

@@ -43,6 +43,7 @@ describe("asset names match what the release publishes", () => {
     expect(assetNameFor("darwin", "arm64")).toBe("oren-darwin-arm64.zip");
     expect(assetNameFor("darwin", "x64")).toBe("oren-darwin-x64.zip");
     expect(assetNameFor("linux", "arm64")).toBe("oren-linux-arm64.tar.gz");
+    expect(assetNameFor("win32", "x64")).toBe("oren-win32-x64.exe");
   });
 });
 

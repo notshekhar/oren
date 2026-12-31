@@ -11,7 +11,7 @@
 import { spawn } from "node:child_process";
 
 import { readProjectConfig, type ProjectScript } from "./projectConfig";
-import { paneEnv, paneShell } from "./terminalShell";
+import { paneEnv, shellCommand } from "./terminalShell";
 
 export interface ScriptResult {
     readonly exitCode: number | null;
@@ -85,13 +85,13 @@ export function scriptEnv(projectCwd: string, worktreeCwd: string): Record<strin
 }
 
 function runInLoginShell(command: string, cwd: string, env: Record<string, string>): Promise<ScriptResult> {
-    const { shell, args } = paneShell();
+    const { command: program, args, options } = shellCommand(command);
     return new Promise((resolve) => {
         let output = "";
         const keep = (chunk: Buffer) => {
             output = (output + chunk.toString("utf8")).slice(-OUTPUT_TAIL_CHARS);
         };
-        const child = spawn(shell, [...args, "-c", command], { cwd, env, stdio: ["ignore", "pipe", "pipe"] });
+        const child = spawn(program, args, { ...options, cwd, env, stdio: ["ignore", "pipe", "pipe"] });
         child.stdout.on("data", keep);
         child.stderr.on("data", keep);
         child.on("error", (error) => resolve({ exitCode: null, output: `${output}${error.message}` }));

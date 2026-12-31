@@ -31,7 +31,7 @@ let found: readonly AgentSpec[] = [];
 export function detectLocalAgents(path: string | undefined): string[] {
   const before = found;
   found = LOCAL_AGENTS.flatMap(({ id, name, description, program, args }): AgentSpec[] => {
-    const command = findOnPath(process.platform === "win32" ? `${program}.exe` : program, path);
+    const command = findOnPath(program, path);
     return command ? [{ id, name, description, builtin: false, program: { command, args } }] : [];
   });
   const commandIn = (list: readonly AgentSpec[], id: string) => list.find((spec) => spec.id === id)?.program?.command;

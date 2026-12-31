@@ -23,6 +23,7 @@ import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 
+import { baseName } from "../../lib/filePaths.ts";
 import { listUnclaimedProjects, onAddedProjectsChange } from "./addedProjects.ts";
 import { clientThreadIdFor } from "./dispatch.ts";
 import { onLiveTurnChange } from "./liveTurn.ts";
@@ -139,9 +140,8 @@ async function fetchWorkingSet(
 const iso = (epochMs: number) => new Date(epochMs).toISOString();
 
 function folderName(path: string): string {
-  const trimmed = path.replace(/\/+$/, "");
-  const name = trimmed.slice(trimmed.lastIndexOf("/") + 1);
-  return name === "" ? trimmed || "/" : name;
+  const trimmed = path.replace(/[\\/]+$/, "");
+  return baseName(trimmed) || "/";
 }
 
 function withContextLabels(text: string): string {

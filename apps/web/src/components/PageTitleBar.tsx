@@ -32,7 +32,7 @@ export function pageTitleBarClassName(...extra: CxOptions): string {
 /** A page's title, with optional actions on the right. */
 export function PageTitleBar({ title, actions }: { title: string; actions?: ReactNode }) {
   return (
-    <header className={pageTitleBarClassName()}>
+    <header className={pageTitleBarClassName("wco:pr-[var(--workspace-native-controls-inset)]")}>
       <div className="flex w-full min-w-0 items-center gap-2">
         <MachineBadge />
         <h1 className="truncate text-sm font-medium text-foreground">{title}</h1>

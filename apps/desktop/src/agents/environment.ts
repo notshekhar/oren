@@ -24,9 +24,10 @@ const LOGIN_SHELL_TIMEOUT_MS = 5_000;
 
 export function withoutParentAgentSession(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   return Object.fromEntries(
-    Object.entries(env).filter(
-      ([key]) => !PARENT_SESSION_VARS.has(key) && !PARENT_SESSION_PREFIXES.some((prefix) => key.startsWith(prefix)),
-    ),
+    Object.entries(env)
+      .filter(([key]) => !PARENT_SESSION_VARS.has(key) && !PARENT_SESSION_PREFIXES.some((prefix) => key.startsWith(prefix)))
+      // Windows writes it `Path`, and a copy of the environment no longer finds it by any spelling.
+      .map(([key, value]) => [key.toUpperCase() === "PATH" ? "PATH" : key, value]),
   );
 }
 

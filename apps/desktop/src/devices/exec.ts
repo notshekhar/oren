@@ -17,7 +17,7 @@ export function runCommand(command: string, args: readonly string[], options: Co
     execFile(
       command,
       args,
-      { env: options.env, encoding: "buffer", maxBuffer: MAX_OUTPUT_BYTES, timeout: options.timeoutMs ?? COMMAND_TIMEOUT_MS },
+      { env: options.env, windowsHide: true, encoding: "buffer", maxBuffer: MAX_OUTPUT_BYTES, timeout: options.timeoutMs ?? COMMAND_TIMEOUT_MS },
       (error, stdout, stderr) => {
         if (!error) return resolve(stdout);
         const said = stderr.toString("utf8").trim() || stdout.toString("utf8").trim();

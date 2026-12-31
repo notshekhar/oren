@@ -1,0 +1,2 @@
+# Windows checks out what the repo has: tests compare files byte for byte.
+* text=auto eol=lf

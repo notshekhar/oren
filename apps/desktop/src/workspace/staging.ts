@@ -42,6 +42,7 @@ async function write(cwd: string, args: readonly string[], input?: string): Prom
         const { stdout } = await withGitSlot(() => {
             const child = run("git", [...args], {
                 cwd,
+                windowsHide: true,
                 timeout: GIT_TIMEOUT_MS,
                 maxBuffer: MAX_BUFFER_BYTES,
                 env: { ...process.env, GIT_PAGER: "cat" },

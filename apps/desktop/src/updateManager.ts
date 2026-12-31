@@ -69,6 +69,8 @@ export interface UpdateManagerOptions {
   readonly run: Run;
   /** Leave, and come back from `installedRoot` — the new copy. */
   readonly restart: (installedRoot: string) => void;
+  /** Windows: leave, and have this setup program put the new copy in place and start it. */
+  readonly runInstaller: (installer: string) => void;
   readonly fetchImpl?: Fetch;
   readonly repo?: string;
   /**
@@ -184,7 +186,7 @@ export class UpdateManager extends EventEmitter {
         workDir,
         run: this.#options.run,
       });
-      await ensureExecutable(stagedRoot, this.#options.platform);
+      if (this.#options.platform !== "win32") await ensureExecutable(stagedRoot, this.#options.platform);
       if (this.#options.platform === "darwin") {
         await clearQuarantine(stagedRoot, this.#options.run);
       }
@@ -210,6 +212,10 @@ export class UpdateManager extends EventEmitter {
     if (this.#state.status !== "downloaded" || !this.#stagedRoot) return this.#state;
     this.#busy = true;
     try {
+      if (this.#options.platform === "win32") {
+        this.#options.runInstaller(this.#stagedRoot);
+        return this.#state;
+      }
       const layout = this.#layout();
       if (this.#options.platform === "linux") await keepSandboxHelper(layout, this.#stagedRoot);
       await swapInstall({ layout, stagedRoot: this.#stagedRoot });

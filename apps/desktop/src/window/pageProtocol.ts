@@ -5,6 +5,7 @@
  * address here. Every answer carries the page policy, which also holds for a
  * page opened in a window of its own.
  */
+import { urlPathnameToPath } from "@oren/genui/filePath";
 import { PAGE_FILE, PAGE_SCHEME, PAGE_THIS_MACHINE } from "@oren/genui/page";
 import { protocol, type CustomScheme } from "electron";
 import { randomUUID } from "node:crypto";
@@ -35,7 +36,7 @@ export function servePreview(html: string): { readonly url: string; readonly rel
 export function handlePageScheme(sourceOn: SourceOn): void {
   protocol.handle(PAGE_SCHEME, async (request) => {
     const { host, pathname } = new URL(request.url);
-    const html = await readServed(host, decodeURIComponent(pathname), sourceOn).catch(() => null);
+    const html = await readServed(host, urlPathnameToPath(pathname), sourceOn).catch(() => null);
     if (html === null) return new Response(null, { status: 404 });
     return new Response(pageDocument(html), {
       headers: { "content-type": "text/html; charset=utf-8", "content-security-policy": PAGE_POLICY },

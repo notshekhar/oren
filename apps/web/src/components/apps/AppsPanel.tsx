@@ -4,12 +4,9 @@ import type { MiniApp } from "@oren/genui/app";
 
 import { useRightPanelStore } from "~/rightPanelStore";
 import { useMiniApps } from "../../loop/miniApps";
+import { folderName } from "../settings/folderLabel";
 import { Centered } from "../workbench/Centered";
 import { AppIcon } from "./AppIcon";
-
-function folderName(path: string | null): string {
-  return path?.split("/").findLast(Boolean) ?? "";
-}
 
 function AppTile({ app, onOpen }: { readonly app: MiniApp; readonly onOpen: (app: MiniApp) => void }) {
   return (
@@ -55,7 +52,7 @@ export function AppsPanel({ project, threadRef }: { readonly project: string | n
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-auto bg-background p-4">
       {here.length > 0 ? (
-        <AppGroup apps={here} onOpen={open} title={folderName(project) || "No project"} />
+        <AppGroup apps={here} onOpen={open} title={project ? folderName(project) : "No project"} />
       ) : (
         <p className="px-2 py-6 text-center text-muted-foreground text-xs leading-relaxed">
           No apps in this project yet. Ask the agent for one, like “make me an app to track my reading”.

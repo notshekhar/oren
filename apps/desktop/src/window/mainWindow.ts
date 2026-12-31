@@ -4,6 +4,9 @@ import { app, BrowserWindow, screen, shell } from "electron";
 import { DEV_BUILD_FLAG } from "./devBuild.js";
 import { RENDERER_ORIGIN } from "./rendererProtocol.js";
 
+/** Delta's title bar: `--workspace-topbar-height` in apps/web's index.css. */
+const TITLE_BAR_HEIGHT = 33;
+
 /** How far down the traffic lights sit: (33px bar − 14px buttons) / 2. */
 const TRAFFIC_LIGHTS_TOP = 10;
 
@@ -139,10 +142,7 @@ export class MainWindow {
       // macOS takes its icon from the app bundle, so this is for Linux and
       // Windows, where an unset icon means the default Electron diamond.
       ...(process.platform === "darwin" ? {} : { icon: this.options.iconPath() }),
-      titleBarStyle: process.platform === "darwin" ? "hiddenInset" : "default",
-      // Centred on Delta's 33px title bar (`--workspace-topbar-height` in
-      // apps/web's index.css): the buttons are 14px tall, so 10px down.
-      trafficLightPosition: { x: 16, y: TRAFFIC_LIGHTS_TOP },
+      ...titleBar(),
       webPreferences: {
         preload: this.options.preloadPath,
         additionalArguments: app.isPackaged ? [] : [DEV_BUILD_FLAG],
@@ -169,6 +169,17 @@ export class MainWindow {
     window.on("focus", () => this.forward("loop:window.focus", true));
     window.on("blur", () => this.forward("loop:window.focus", false));
   }
+}
+
+/**
+ * The page draws the title bar, and the system only its buttons over it. On
+ * Linux, where desktops disagree on the buttons, the system draws all of it.
+ */
+function titleBar(): Pick<Electron.BrowserWindowConstructorOptions, "titleBarStyle" | "trafficLightPosition" | "titleBarOverlay"> {
+  if (process.platform === "darwin") return { titleBarStyle: "hiddenInset", trafficLightPosition: { x: 16, y: TRAFFIC_LIGHTS_TOP } };
+  // One grey that shows on the light and the dark theme, so the buttons need not follow it.
+  if (process.platform === "win32") return { titleBarStyle: "hidden", titleBarOverlay: { color: "#00000000", symbolColor: "#8a8a8a", height: TITLE_BAR_HEIGHT } };
+  return { titleBarStyle: "default" };
 }
 
 /**

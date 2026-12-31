@@ -64,6 +64,8 @@ import { handlePageScheme } from "./window/pageProtocol.js";
 import { handleRendererScheme, registerRendererScheme, RENDERER_ORIGIN } from "./window/rendererProtocol.js";
 
 registerRendererScheme();
+// Windows shows notifications only for a program it knows by the id on its shortcut (installer.iss).
+app.setAppUserModelId("dev.notshekhar.oren");
 
 /**
  * Paths are resolved from Electron's app root, not from this file.
@@ -200,7 +202,7 @@ const machines = new Machines({
   core,
   host,
   tailnet: new TailnetProcess({
-    program: resolve(distDirectory, "native", "oren-tailnet"),
+    program: resolve(distDirectory, "native", process.platform === "win32" ? "oren-tailnet.exe" : "oren-tailnet"),
     dir: join(orenHome, "tailnet"),
     hostname: tailnetName(store.settings, computerName),
     log: (line) => console.error(`[oren tailnet] ${line}`),

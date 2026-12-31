@@ -18,6 +18,8 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { endWindowsTree } from "../system/processes";
+
 export type SandboxLanguage = "javascript" | "typescript";
 
 export interface SandboxRunInput {
@@ -138,6 +140,7 @@ export class ScriptSandbox {
         const child = spawn(this.#runtime.command, [...this.#runtime.args(scriptPath)], {
             cwd: input.cwd || homedir(),
             env: this.#runtime.env,
+            windowsHide: true,
             stdio: ["ignore", "pipe", "pipe"],
             // Its own process group, so Stop also ends anything the script started.
             detached: process.platform !== "win32",
@@ -236,9 +239,13 @@ function signalGroup(child: ChildProcess, signal: NodeJS.Signals): void {
     if (!killGroup(child.pid, signal)) child.kill(signal);
 }
 
-/** Signals a run's process group, which outlives the script while anything in it is alive. Whether it could. */
+/** Signals a run's process group, which outlives the script while anything in it is alive; on Windows ends its process tree. Whether it could. */
 function killGroup(pid: number | undefined, signal: NodeJS.Signals): boolean {
-    if (pid === undefined || process.platform === "win32") return false;
+    if (pid === undefined) return false;
+    if (process.platform === "win32") {
+        endWindowsTree(pid);
+        return true;
+    }
     try {
         process.kill(-pid, signal);
         return true;

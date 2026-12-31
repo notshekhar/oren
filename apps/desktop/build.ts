@@ -37,11 +37,14 @@ const webDist = join(here, "..", "web", "dist");
  */
 const EXTERNAL = ["electron", "original-fs", "node-pty"];
 
-/** src/window/systemNotification.ts and pet-engine load these. */
-const NODE_ADDONS: readonly NodeAddon[] = [
-  { name: "notify", folder: join(here, "native"), frameworks: ["Foundation", "UserNotifications"] },
-  ...petAddons(),
-];
+/** src/window/systemNotification.ts loads it. */
+const NOTIFY_ADDON: NodeAddon = { name: "notify", folder: join(here, "native"), frameworks: ["Foundation", "UserNotifications"] };
+
+/** What a pet sees and hears of the desktop, and macOS notifications. pet-engine has none for Linux. */
+const NODE_ADDONS: Partial<Record<NodeJS.Platform, readonly NodeAddon[]>> = {
+  darwin: [NOTIFY_ADDON, ...petAddons()],
+  win32: petAddons(),
+};
 
 async function exists(path: string): Promise<boolean> {
   try {
@@ -94,11 +97,11 @@ if (!(await exists(webDist))) {
 }
 await cp(webDist, join(dist, "renderer"), { recursive: true });
 
-// macOS notifications and what a pet sees of the desktop. Darwin builds run
-// on a Mac (@oren/packaging), so these compile wherever they are needed.
+// Mac and Windows builds run on their own system (@oren/packaging), so these
+// compile wherever they are needed.
+await mkdir(join(dist, "native"), { recursive: true });
+await Promise.all((NODE_ADDONS[process.platform] ?? []).map((addon) => compileNodeAddon(addon, join(dist, "native"))));
 if (process.platform === "darwin") {
-  await mkdir(join(dist, "native"), { recursive: true });
-  await Promise.all(NODE_ADDONS.map((addon) => compileNodeAddon(addon, join(dist, "native"))));
   // iOS Simulator input for the Device panel (src/devices/iosInput.ts).
   await compileSimInput(join(dist, "native", "oren-siminput"));
 }

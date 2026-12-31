@@ -17,14 +17,7 @@
  * `/bin/zsh -c <command>` also leads its own group under the adapter, so
  * that PID is taken directly — still only if it is the adapter's descendant.
  */
-import { execFile } from "node:child_process";
-
-export interface ProcessRow {
-    readonly pid: number;
-    readonly ppid: number;
-    readonly pgid: number;
-    readonly command: string;
-}
+import { endWindowsTree, listProcesses, type ProcessRow } from "../system/processes";
 
 /** The process table; a seam so a test can hand in its own. */
 export type ListProcesses = () => Promise<readonly ProcessRow[]>;
@@ -91,30 +84,12 @@ export function quoteForEval(command: string): string {
     return `'${command.replaceAll("'", "'\\''")}'`;
 }
 
-/** `-ww`: macOS ps cuts the command at the terminal width otherwise. */
-function listProcesses(): Promise<readonly ProcessRow[]> {
-    return new Promise((resolve, reject) => {
-        execFile("ps", ["-Aww", "-o", "pid=,ppid=,pgid=,command="], { maxBuffer: 32 * 1024 * 1024 }, (error, stdout) => {
-            if (error) reject(error);
-            else resolve(parseProcessTable(stdout));
-        });
-    });
-}
-
-export function parseProcessTable(text: string): ProcessRow[] {
-    const rows: ProcessRow[] = [];
-    for (const line of text.split("\n")) {
-        const match = /^\s*(\d+)\s+(\d+)\s+(\d+)\s+(.*)$/.exec(line);
-        if (match) rows.push({ pid: Number(match[1]), ppid: Number(match[2]), pgid: Number(match[3]), command: match[4]! });
-    }
-    return rows;
-}
-
 /**
  * The whole group when the shell leads one (Claude's do), so `npm run dev`'s
  * own children go too; otherwise just the shell, never a group it merely
- * shares with the adapter.
+ * shares with the adapter. Windows has no groups; there it is the process tree.
  */
 function terminateShell(shell: ProcessRow): void {
-    process.kill(shell.pgid === shell.pid ? -shell.pgid : shell.pid, "SIGTERM");
+    if (process.platform === "win32") endWindowsTree(shell.pid);
+    else process.kill(shell.pgid === shell.pid ? -shell.pgid : shell.pid, "SIGTERM");
 }

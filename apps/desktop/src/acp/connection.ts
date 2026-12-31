@@ -35,6 +35,8 @@ import {
 import type { QuotaPool, QuotaStatusResponse } from "@agentclientprotocol/sdk/unstable";
 
 import type { Launch } from "../agents/launch.js";
+import { endChild } from "../system/processes.js";
+import { runnable } from "../system/runnable.js";
 import { JoinedPrompts } from "./joinedPrompts.js";
 import { contextSizes } from "./turnReport.js";
 
@@ -209,7 +211,8 @@ export class AgentConnection implements Agent {
   }
 
   static async open(launch: Launch, events: AgentEvents): Promise<AgentConnection> {
-    const child = spawn(launch.command, [...launch.args], { stdio: ["pipe", "pipe", "pipe"], env: launch.env });
+    const { command, args, options } = runnable(launch.command, launch.args);
+    const child = spawn(command, args, { ...options, stdio: ["pipe", "pipe", "pipe"], env: launch.env });
     createInterface({ input: child.stderr! }).on("line", (line) => events.log(line));
     // Node's `stream/web` types and the DOM lib's describe the same runtime
     // objects but don't overlap in TypeScript, hence the casts.
@@ -227,7 +230,7 @@ export class AgentConnection implements Agent {
       });
       return new AgentConnection(child, connection, init);
     } catch (error) {
-      child.kill();
+      endChild(child);
       throw error;
     }
   }
@@ -395,7 +398,7 @@ export class AgentConnection implements Agent {
 
   close(): void {
     this.#connection.close();
-    this.#child.kill();
+    endChild(this.#child);
   }
 }
 

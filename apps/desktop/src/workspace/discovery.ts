@@ -65,6 +65,7 @@ interface ProbeResult {
 async function probe(command: string, args: readonly string[]): Promise<ProbeResult> {
     try {
         const { stdout, stderr } = await run(command, [...args], {
+            windowsHide: true,
             timeout: PROBE_TIMEOUT_MS,
             env: { ...process.env, GIT_PAGER: "cat", GH_PAGER: "cat", GH_PROMPT_DISABLED: "1" },
         });

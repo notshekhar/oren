@@ -13,8 +13,8 @@ import { UpdateManager } from "../updateManager.js";
 import type { Arch, Platform } from "../updater.js";
 import type { Forward } from "./coreBridge.js";
 
-const PLATFORM: Platform | null =
-  process.platform === "darwin" || process.platform === "linux" ? process.platform : null;
+const SHIPPED_FOR: readonly string[] = ["darwin", "linux", "win32"] satisfies Platform[];
+const PLATFORM = SHIPPED_FOR.includes(process.platform) ? (process.platform as Platform) : null;
 const UPDATES_ENABLED = app.isPackaged && PLATFORM !== null;
 
 /** Delayed so the first check never competes with the window's first paint. */
@@ -48,12 +48,16 @@ function createUpdateManager(beforeRestart: () => void): UpdateManager {
       beforeRestart();
       relaunch(installedRoot);
     },
+    runInstaller: (installer) => {
+      beforeRestart();
+      installAfterQuit(installer);
+    },
   });
 }
 
 function runToCompletion(command: string, args: readonly string[]): Promise<void> {
   return new Promise<void>((resolveRun, rejectRun) => {
-    const child = spawn(command, [...args], { stdio: "ignore" });
+    const child = spawn(command, [...args], { stdio: "ignore", windowsHide: true });
     child.on("error", rejectRun);
     child.on("exit", (code) =>
       code === 0 ? resolveRun() : rejectRun(new Error(`${command} exited ${code}`)),
@@ -79,6 +83,18 @@ function relaunch(installedRoot: string): void {
   } else {
     app.relaunch();
   }
+  app.quit();
+}
+
+/**
+ * Windows: the installer starts when oren has shut down, since it ends whatever
+ * is left of oren to free its files. `/RELAUNCH=1` is installer.iss's own: it
+ * opens the new copy.
+ */
+function installAfterQuit(installer: string): void {
+  app.once("quit", () => {
+    spawn(installer, ["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/RELAUNCH=1"], { detached: true, stdio: "ignore" }).unref();
+  });
   app.quit();
 }
 
