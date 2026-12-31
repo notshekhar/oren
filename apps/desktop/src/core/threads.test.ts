@@ -583,6 +583,72 @@ describe("picking what a subthread runs on", () => {
   });
 });
 
+describe("changing a thread's model", () => {
+  const choicesOf = async (core: OrenCore, sessionId: string) =>
+    ((await core.call("session.get", { sessionId })) as { choices?: { model: string; options: unknown[]; setByAgent?: boolean } }).choices;
+
+  test("the thread's next turn runs on it, whoever sends it, and its other options stay", async () => {
+    const { core, agents, notes, ended } = harness(replyScript);
+    const caller = await newThread(core);
+    const other = await newThread(core);
+    await talk(core, ended, other, "hello");
+    await core.call("session.setChoices", { sessionId: other, model: "claude-code/default", options: [{ id: "agent", value: "mode:plan" }] });
+
+    const view = JSON.parse((await runTool(core, "thread_set_model", caller, { thread_id: other, model: "haiku", effort: "high" })).text) as object;
+    expect(view).toMatchObject({ threadId: other, agent: "claude-code/default", nextModel: "claude-code/haiku", effort: "high" });
+    expect(await choicesOf(core, other)).toEqual({
+      model: "claude-code/haiku",
+      options: [{ id: "reasoningEffort", value: "high" }, { id: "agent", value: "mode:plan" }],
+      setByAgent: true,
+    });
+    expect(notes.some(({ method, params }) => method === "session.status" && (params as { sessionId: string; change: string }).sessionId === other && (params as { change: string }).change === "updated")).toBe(true);
+
+    const replied = ended(other);
+    const heard = ended(caller);
+    await runTool(core, "thread_send", caller, { thread_id: other, message: "go on" });
+    await replied;
+    expect(agents[0]!.calls).toContain("set model=haiku");
+    const after = JSON.parse((await runTool(core, "thread_read", caller, { thread_id: other })).text) as object;
+    expect(after).toMatchObject({ agent: "claude-code/haiku" });
+    expect(after).not.toHaveProperty("nextModel");
+    await heard;
+    await core.stop();
+  });
+
+  test("a thread changes its own, also to another agent", async () => {
+    const { core, ended } = harness(replyScript);
+    const own = await newThread(core);
+    await talk(core, ended, own, "hello");
+    await runTool(core, "thread_set_model", own, { model: "codex-cli/haiku" });
+    await talk(core, ended, own, "who are you now?");
+    expect(JSON.parse((await runTool(core, "thread_read", own)).text)).toMatchObject({ agent: "codex-cli/haiku" });
+    await core.stop();
+  });
+
+  test("the person's next pick wins over it, and every window hears so", async () => {
+    const { core, notes, ended } = harness(replyScript);
+    const own = await newThread(core);
+    await talk(core, ended, own, "hello");
+    await runTool(core, "thread_set_model", own, { model: "haiku" });
+    notes.length = 0;
+    await core.call("session.setChoices", { sessionId: own, model: "claude-code/default", options: [] });
+    expect(await choicesOf(core, own)).toEqual({ model: "claude-code/default", options: [] });
+    expect(notes).toEqual([expect.objectContaining({ params: expect.objectContaining({ sessionId: own, change: "updated" }) })]);
+    await core.stop();
+  });
+
+  test("a model the agent doesn't offer, or a thread there isn't, is refused and changes nothing", async () => {
+    const { core, ended } = harness(replyScript);
+    const own = await newThread(core);
+    await talk(core, ended, own, "hello");
+    const set = (args: Record<string, unknown>) => Promise.resolve().then(() => runTool(core, "thread_set_model", own, args));
+    await expect(set({ model: "gpt-0" })).rejects.toThrow('no model "gpt-0"; it offers: default, haiku');
+    await expect(set({ thread_id: "nope", model: "haiku" })).rejects.toThrow("no thread nope");
+    expect(await choicesOf(core, own)).toBeUndefined();
+    await core.stop();
+  });
+});
+
 describe("archiving threads", () => {
   test("an agent archives another idle thread and brings it back, but not its own or one mid-turn", async () => {
     let finish: () => void = () => {};

@@ -14,6 +14,12 @@ export interface ThreadChoices {
   /** `agent/model`, as the picker names it (`claude-code/opus`). */
   readonly model: string;
   readonly options: readonly ThreadChoiceOption[];
+  /**
+   * An agent changed it (`thread_set_model`), so a composer still holding the
+   * person's earlier pick takes this one over instead of writing its own back.
+   * Gone once the person picks again.
+   */
+  readonly setByAgent?: boolean;
 }
 
 /** The thread's saved picks, from its `sessions.choices` column. */

@@ -136,10 +136,13 @@ export function sessionHandlers(deps: CoreDeps): HandlerTable {
     /** The composer's picks for a thread, saved as they change rather than only when a message goes. */
     "session.setChoices": (params) => {
       const id = requireString(params, "sessionId");
-      if (!store.sessions.get(id)) throw new Error(`Unknown sessionId: ${id}`);
+      const row = store.sessions.get(id);
+      if (!row) throw new Error(`Unknown sessionId: ${id}`);
       const choices = parseChoices(params);
       if (!choices) throw new Error("model must be `agent/model`");
       saveThreadChoices(store.sessions, id, choices);
+      // The person picked over an agent's change: windows must not take that change over again.
+      if (threadChoices(row)?.setByAgent) live.status(id, "updated");
       return { ok: true };
     },
     "session.projects": () => store.sessions.projects(),

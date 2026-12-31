@@ -39,6 +39,7 @@ const OREN_TOOL_LABELS: Readonly<Record<string, string>> = {
   oren__thread_list: "Listed threads",
   oren__thread_stop: "Stopped thread",
   oren__thread_archive: "Archived thread",
+  oren__thread_set_model: "Changed thread model",
   oren__thread_message_parent: "Messaged the main thread",
   oren__settings_get: "Read oren settings",
   oren__settings_set: "Changed oren setting",
@@ -139,6 +140,8 @@ export function formatToolArgs(
     }
     case "oren__thread_send":
       return typeof a.message === "string" ? clampToRow(a.message) : "";
+    case "oren__thread_set_model":
+      return [a.model, a.effort].filter((part) => typeof part === "string" && part !== "").join(" · ");
     case "oren__thread_read":
     case "oren__thread_stop":
       // A subthread's id is a uuid; its head is enough to tell two apart.

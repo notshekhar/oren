@@ -11,6 +11,8 @@ export interface LoopThreadChoices {
   /** `agent/model`, e.g. `claude-code/opus`. */
   readonly model: string;
   readonly options: readonly { readonly id: string; readonly value: string | boolean }[];
+  /** An agent changed it (`thread_set_model`): the composer takes it over from its draft. */
+  readonly setByAgent?: boolean;
 }
 
 /** The thread's `modelSelection` from its saved choices. */
@@ -20,6 +22,7 @@ export function selectionFromChoices(choices: LoopThreadChoices) {
     instanceId: toInstanceId(slash < 0 ? choices.model : choices.model.slice(0, slash)),
     model: choices.model,
     options: choices.options,
+    ...(choices.setByAgent ? { setByAgent: true } : {}),
   };
 }
 

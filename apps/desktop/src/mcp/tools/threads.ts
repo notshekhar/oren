@@ -3,6 +3,7 @@ import { optionalString, requireString } from "../../core/handlers/table.js";
 import type { StartSubthread, Subthreads, ThreadView } from "../../core/subthreads.js";
 import { subthreadOptions } from "../../core/subthreadChoices.js";
 import { listableThreads, threadConversation, threadListing } from "../../core/threadListing.js";
+import type { ModelPick } from "../../core/threadModel.js";
 import type { Store } from "../../store/index.js";
 import type { SessionRow } from "../../store/sessions.js";
 import { textResult, type OrenTool } from "../protocol.js";
@@ -14,6 +15,8 @@ export interface ThreadToolDeps {
   readonly running: (sessionId: string) => boolean;
   /** Archives a thread, or brings it back (core/threadArchive.ts). */
   readonly archive: (sessionId: string, archived: boolean) => void;
+  /** Changes what a thread's next turn runs on (core/threadModel.ts). */
+  readonly setModel: (sessionId: string, pick: ModelPick) => void;
 }
 
 function describe(view: ThreadView): string {
@@ -175,6 +178,31 @@ export function threadTools(deps: ThreadToolDeps): OrenTool[] {
       description: "Stop the running turn of a thread you started or sent work to.",
       inputSchema: { type: "object", properties: { thread_id: THREAD_ID }, required: ["thread_id"] },
       run: async (args, { sessionId }) => textResult(describe(await subthreads.stop(sessionId, requireString(args, "thread_id")))),
+    },
+    {
+      name: "thread_set_model",
+      description:
+        "Change the model a thread runs on, your own or any other (thread_list finds them), when the person asks for it. " +
+        "It takes effect on that thread's next turn; a turn already running finishes on the model it started with. " +
+        "Another agent's model moves the thread to that agent, which is told the conversation so far.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          thread_id: { ...THREAD_ID, description: "A thread's id, as thread_start or thread_list gave it. Yours when absent." },
+          model: {
+            type: "string",
+            description: "One of the thread's agent's models, e.g. `haiku`, or `agent/model` like `claude-code/opus` (thread_agents lists them).",
+          },
+          effort: { type: "string", description: "How hard it thinks: one of that agent's effort levels. Unchanged when absent, unless the agent changes." },
+        },
+        required: ["model"],
+      },
+      run: (args, { sessionId }) => {
+        const threadId = optionalString(args, "thread_id") ?? sessionId;
+        const effort = optionalString(args, "effort");
+        deps.setModel(threadId, { model: requireString(args, "model"), ...(effort ? { effort } : {}) });
+        return textResult(describe(subthreads.read(threadId)));
+      },
     },
     {
       name: "thread_archive",

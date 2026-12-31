@@ -49,6 +49,8 @@ export interface ThreadView {
   readonly title: string;
   readonly status: "running" | "idle";
   readonly agent: string;
+  /** What its next turn runs on, when that was changed since its last one. */
+  readonly nextModel?: string;
   /** The effort it runs at, when one was picked. */
   readonly effort?: string;
   /** Its latest reply, so far when it is still running. */
@@ -153,12 +155,15 @@ export class Subthreads {
 
   #describe(thread: SessionRow, last?: number): ThreadView {
     const messages = this.#deps.live.get(thread.id).transcript.messages as readonly TranscriptMessage[];
+    const agent = modelId(thread.lastProvider ?? thread.provider, thread.lastModel ?? thread.model);
+    const choices = threadChoices(thread);
     return {
       threadId: thread.id,
       title: threadTitle(thread),
       status: this.#deps.turns.running(thread.id) ? "running" : "idle",
-      agent: modelId(thread.lastProvider ?? thread.provider, thread.lastModel ?? thread.model),
-      ...effortField(effortOf(threadChoices(thread))),
+      agent,
+      ...(choices && choices.model !== agent ? { nextModel: choices.model } : {}),
+      ...effortField(effortOf(choices)),
       lastReply: replyText(messages.at(-1)),
       ...(last && last > 0 ? { conversation: conversationText(messages.slice(-last)) } : {}),
     };

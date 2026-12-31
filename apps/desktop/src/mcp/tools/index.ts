@@ -2,6 +2,7 @@
 import type { Apis } from "../../apis/index.js";
 import type { SettingsCatalog } from "../../core/settingsCatalog.js";
 import type { Subthreads } from "../../core/subthreads.js";
+import type { ModelPick } from "../../core/threadModel.js";
 import type { Databases } from "../../databases/index.js";
 import type { DeviceService } from "../../devices/service.js";
 import type { MiniApps } from "../../miniApps/index.js";
@@ -36,6 +37,8 @@ export interface OrenToolDeps {
   readonly running: (sessionId: string) => boolean;
   /** Archives a thread, or brings it back (core/threadArchive.ts). */
   readonly archive: (sessionId: string, archived: boolean) => void;
+  /** Changes what a thread's next turn runs on (core/threadModel.ts). */
+  readonly setModel: (sessionId: string, pick: ModelPick) => void;
   readonly settings: SettingsCatalog;
   readonly databases: Databases;
   readonly apis: Apis;
@@ -54,7 +57,7 @@ export function orenTools(deps: OrenToolDeps): OrenTool[] {
     ...(deps.pages ? pageTools(deps.pages) : []),
     ...artifactTools(deps.store, deps.artifactChanged),
     ...(deps.miniApps ? miniAppTools(deps.miniApps) : []),
-    ...threadTools({ subthreads: deps.subthreads, store: deps.store, running: deps.running, archive: deps.archive }),
+    ...threadTools({ subthreads: deps.subthreads, store: deps.store, running: deps.running, archive: deps.archive, setModel: deps.setModel }),
     ...databaseTools(deps.databases),
     ...apiTools(deps.apis, deps.projectOf),
     ...settingsTools(deps.settings),

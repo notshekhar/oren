@@ -69,6 +69,7 @@ import { QuotaReader, type ReadQuota } from "./quotaReader.js";
 import { type AppSetting, SettingsCatalog } from "./settingsCatalog.js";
 import { Subthreads } from "./subthreads.js";
 import { setThreadArchived } from "./threadArchive.js";
+import { setThreadModel } from "./threadModel.js";
 import { TurnCheckpoints } from "./turnCheckpoints.js";
 import { TurnRecovery } from "./turnRecovery.js";
 import { Turns, type TurnEnd } from "./turns.js";
@@ -291,6 +292,7 @@ export class OrenCore extends EventEmitter<{ notification: [Notification] }> {
       subthreads,
       running: (sessionId) => turns.running(sessionId),
       archive: (sessionId, archived) => setThreadArchived(deps, sessionId, archived),
+      setModel: (sessionId, pick) => setThreadModel(deps, sessionId, pick),
       settings: settingsCatalog,
       databases,
       apis: this.#apis,

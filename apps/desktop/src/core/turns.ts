@@ -20,6 +20,7 @@ import { OREN_INSTRUCTIONS } from "../mcp/instructions.js";
 import type { Store } from "../store/index.js";
 import { changesFor, splitModelId } from "./agentOptions.js";
 import type { AgentPool } from "./agentPool.js";
+import { turnPick } from "./threadModel.js";
 import { dispatchClaudeSkills } from "../skills/claudeDispatch.js";
 import { MessageImages } from "./messageImages.js";
 import { promptBlocks, queuedAsOneTurn, textBlocks } from "./promptBlocks.js";
@@ -41,7 +42,7 @@ export interface SendParams {
   readonly input: string;
   /** `at`: where in `input` the image was placed; images without one go first. */
   readonly images?: readonly { data: string; mediaType: string; at?: number }[];
-  /** `<agent>/<model>`; the thread's last choice when absent. */
+  /** `<agent>/<model>`; the thread's saved pick when absent, and its effort with it. */
   readonly model?: string;
   readonly thinking?: string;
   /** An agent mode id (Claude's `plan`, Codex's `read-only`…). */
@@ -74,7 +75,7 @@ export interface FollowUp {
   readonly prompt: string;
   /** The row the transcript shows for it, in place of a message. */
   readonly note: string;
-  /** `<agent>/<model>`; the thread's last choice when absent. */
+  /** `<agent>/<model>`; the thread's saved pick when absent, and its effort with it. */
   readonly model?: string;
 }
 
@@ -255,7 +256,8 @@ export class Turns {
       this.#deps.prompts.dismissSession(params.sessionId);
       return;
     }
-    const claimed = this.#claim(params.sessionId, params.model);
+    const pick = turnPick(this.#deps.store.sessions.get(params.sessionId), params);
+    const claimed = this.#claim(params.sessionId, pick.model);
     if (params.freshSession) this.#deps.store.agentSessions.forgetAll(params.sessionId);
     // `/compact` typed in the composer is the person asking: it draws as manual.
     const turn = isCompactCommand(params.input) ? { ...claimed, compaction: "manual" as const } : claimed;
@@ -263,7 +265,7 @@ export class Turns {
       begin: () => (params.shownAs ?? [params]).forEach((message) => this.#noteUserMessage(message, turn.agentId)),
       checkpoint: true,
       prompt: async (channel, send) => {
-        await this.#configure(channel, turn.model, params);
+        await this.#configure(channel, turn.model, { ...params, ...pick });
         return send(() => {
           const handoff = params.freshSession ? void channel.takeHandoff() : this.#takeHandoff(channel, turn.agentId);
           return [...textBlocks([channel.takeInstructions(), handoff]), ...this.#withSkills(turn.agentId, params)];
@@ -278,11 +280,14 @@ export class Turns {
    */
   followUp(sessionId: string, followUp: FollowUp): boolean {
     if (this.running(sessionId) || this.hasQueued(sessionId)) return false;
-    const turn = this.#claim(sessionId, followUp.model);
+    const pick = turnPick(this.#deps.store.sessions.get(sessionId), followUp);
+    const turn = this.#claim(sessionId, pick.model);
     void this.#run(sessionId, turn, {
       begin: () => this.#deps.live.emit(sessionId, { type: "hook-message", data: followUp.note }),
-      prompt: (channel, send) =>
-        send(() => textBlocks([channel.takeInstructions(), this.#takeHandoff(channel, turn.agentId), followUp.prompt])),
+      prompt: async (channel, send) => {
+        await this.#configure(channel, turn.model, pick);
+        return send(() => textBlocks([channel.takeInstructions(), this.#takeHandoff(channel, turn.agentId), followUp.prompt]));
+      },
     });
     return true;
   }
@@ -640,7 +645,7 @@ export class Turns {
   }
 
   /** Mode and model first: the thinking levels on offer can depend on the model. */
-  async #configure(channel: SessionChannel, model: string, params: SendParams): Promise<void> {
+  async #configure(channel: SessionChannel, model: string, params: Pick<SendParams, "thinking" | "mode" | "fast">): Promise<void> {
     const { agent } = channel.pooled!;
     const acpSessionId = channel.acpSessionId!;
     for (const step of [{ model, mode: params.mode }, { model, thinking: params.thinking, fast: params.fast }]) {

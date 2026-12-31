@@ -34,6 +34,7 @@ export function useComposerModel(props: ChatComposerProps, draft: ComposerDraft)
   const choicesThreadId = props.routeKind === "server" ? props.routeThreadRef.threadId : null;
   useThreadChoices({
     choicesThreadId,
+    composerDraftTarget: props.composerDraftTarget,
     selectedInstanceId,
     selectedModel,
     selectedModelOptions,
