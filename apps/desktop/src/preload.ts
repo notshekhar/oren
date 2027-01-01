@@ -13,6 +13,7 @@ import { petBridge } from "pet-engine/desktop/bridge";
 import { TERMINAL_PORT_CHANNEL } from "./hostProtocol.js";
 import type { DroppedImage } from "./ipc/droppedImage.js";
 import type { OrenPicture } from "./onboarding/picture.js";
+import { notchBridge } from "./notch/bridge.js";
 import { OPEN_THREAD_CHANNEL } from "./pet/channels.js";
 import { DEV_BUILD_FLAG } from "./window/devBuild.js";
 
@@ -444,9 +445,9 @@ contextBridge.exposeInMainWorld("loop", {
     setInterfaceZoom(factor: number): void {
       if (Number.isFinite(factor) && factor > 0) webFrame.setZoomFactor(factor);
     },
-    /** A notification was clicked: open this thread. */
-    onOpenSession(listener: (sessionId: string) => void): () => void {
-      const handler = (_event: unknown, sessionId: string) => listener(sessionId);
+    /** A notification or the notch was clicked: open this thread, `onChanges` with its changes beside it. */
+    onOpenSession(listener: (sessionId: string, onChanges: boolean) => void): () => void {
+      const handler = (_event: unknown, { sessionId, onChanges }: { sessionId: string; onChanges: boolean }) => listener(sessionId, onChanges);
       ipcRenderer.on("loop:open-session", handler);
       return () => ipcRenderer.off("loop:open-session", handler);
     },
@@ -477,6 +478,8 @@ contextBridge.exposeInMainWorld("loop", {
     ...petBridge(process.argv.includes(DEV_BUILD_FLAG)),
     openThread: (sessionId: string): Promise<void> => ipcRenderer.invoke(OPEN_THREAD_CHANNEL, sessionId),
   },
+  /** oren at the top of the screen (src/notch). */
+  notch: notchBridge(),
   anchorCwd(): Promise<string | undefined> {
     return ipcRenderer
       .invoke("loop:call", { method: "server.info", params: {} })

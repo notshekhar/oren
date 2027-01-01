@@ -25,6 +25,7 @@ import { Route as SettingsImportRouteImport } from './routes/settings.import'
 import { Route as SettingsKeybindingsRouteImport } from './routes/settings.keybindings'
 import { Route as SettingsMachinesRouteImport } from './routes/settings.machines'
 import { Route as SettingsMcpRouteImport } from './routes/settings.mcp'
+import { Route as SettingsNotchRouteImport } from './routes/settings.notch'
 import { Route as SettingsPetRouteImport } from './routes/settings.pet'
 import { Route as SettingsScheduledTasksRouteImport } from './routes/settings.scheduled-tasks'
 import { Route as SettingsSkillsRouteImport } from './routes/settings.skills'
@@ -112,6 +113,11 @@ const SettingsMcpRoute = SettingsMcpRouteImport.update({
   path: '/mcp',
   getParentRoute: () => SettingsRoute,
 } as any)
+const SettingsNotchRoute = SettingsNotchRouteImport.update({
+  id: '/notch',
+  path: '/notch',
+  getParentRoute: () => SettingsRoute,
+} as any)
 const SettingsPetRoute = SettingsPetRouteImport.update({
   id: '/pet',
   path: '/pet',
@@ -165,6 +171,7 @@ export interface FileRoutesByFullPath {
   '/settings/keybindings': typeof SettingsKeybindingsRoute
   '/settings/machines': typeof SettingsMachinesRoute
   '/settings/mcp': typeof SettingsMcpRoute
+  '/settings/notch': typeof SettingsNotchRoute
   '/settings/pet': typeof SettingsPetRoute
   '/settings/scheduled-tasks': typeof SettingsScheduledTasksRoute
   '/settings/skills': typeof SettingsSkillsRoute
@@ -188,6 +195,7 @@ export interface FileRoutesByTo {
   '/settings/keybindings': typeof SettingsKeybindingsRoute
   '/settings/machines': typeof SettingsMachinesRoute
   '/settings/mcp': typeof SettingsMcpRoute
+  '/settings/notch': typeof SettingsNotchRoute
   '/settings/pet': typeof SettingsPetRoute
   '/settings/scheduled-tasks': typeof SettingsScheduledTasksRoute
   '/settings/skills': typeof SettingsSkillsRoute
@@ -214,6 +222,7 @@ export interface FileRoutesById {
   '/settings/keybindings': typeof SettingsKeybindingsRoute
   '/settings/machines': typeof SettingsMachinesRoute
   '/settings/mcp': typeof SettingsMcpRoute
+  '/settings/notch': typeof SettingsNotchRoute
   '/settings/pet': typeof SettingsPetRoute
   '/settings/scheduled-tasks': typeof SettingsScheduledTasksRoute
   '/settings/skills': typeof SettingsSkillsRoute
@@ -241,6 +250,7 @@ export interface FileRouteTypes {
     | '/settings/keybindings'
     | '/settings/machines'
     | '/settings/mcp'
+    | '/settings/notch'
     | '/settings/pet'
     | '/settings/scheduled-tasks'
     | '/settings/skills'
@@ -264,6 +274,7 @@ export interface FileRouteTypes {
     | '/settings/keybindings'
     | '/settings/machines'
     | '/settings/mcp'
+    | '/settings/notch'
     | '/settings/pet'
     | '/settings/scheduled-tasks'
     | '/settings/skills'
@@ -289,6 +300,7 @@ export interface FileRouteTypes {
     | '/settings/keybindings'
     | '/settings/machines'
     | '/settings/mcp'
+    | '/settings/notch'
     | '/settings/pet'
     | '/settings/scheduled-tasks'
     | '/settings/skills'
@@ -418,6 +430,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsMcpRouteImport
       parentRoute: typeof SettingsRoute
     }
+    '/settings/notch': {
+      id: '/settings/notch'
+      path: '/notch'
+      fullPath: '/settings/notch'
+      preLoaderRoute: typeof SettingsNotchRouteImport
+      parentRoute: typeof SettingsRoute
+    }
     '/settings/pet': {
       id: '/settings/pet'
       path: '/pet'
@@ -501,6 +520,7 @@ interface SettingsRouteChildren {
   SettingsKeybindingsRoute: typeof SettingsKeybindingsRoute
   SettingsMachinesRoute: typeof SettingsMachinesRoute
   SettingsMcpRoute: typeof SettingsMcpRoute
+  SettingsNotchRoute: typeof SettingsNotchRoute
   SettingsPetRoute: typeof SettingsPetRoute
   SettingsScheduledTasksRoute: typeof SettingsScheduledTasksRoute
   SettingsSkillsRoute: typeof SettingsSkillsRoute
@@ -519,6 +539,7 @@ const SettingsRouteChildren: SettingsRouteChildren = {
   SettingsKeybindingsRoute: SettingsKeybindingsRoute,
   SettingsMachinesRoute: SettingsMachinesRoute,
   SettingsMcpRoute: SettingsMcpRoute,
+  SettingsNotchRoute: SettingsNotchRoute,
   SettingsPetRoute: SettingsPetRoute,
   SettingsScheduledTasksRoute: SettingsScheduledTasksRoute,
   SettingsSkillsRoute: SettingsSkillsRoute,

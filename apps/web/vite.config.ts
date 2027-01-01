@@ -178,8 +178,8 @@ export default defineConfig(() => {
       outDir: "dist",
       emptyOutDir: true,
       sourcemap: buildSourcemap,
-      // Pages that stand apart from the app: the first launch's (src/onboarding), which must open at once, and the pet's (src/pet).
-      rolldownOptions: { input: ["index.html", "onboarding.html", "pet.html"] },
+      // Pages that stand apart from the app: the first launch's (src/onboarding), which must open at once, the pet's (src/pet) and the notch's (src/notch).
+      rolldownOptions: { input: ["index.html", "onboarding.html", "pet.html", "notch.html"] },
     },
   };
 });

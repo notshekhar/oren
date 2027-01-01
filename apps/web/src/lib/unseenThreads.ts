@@ -58,12 +58,12 @@ function commit(next: ReadonlyMap<string, UnseenTurn>): void {
 }
 
 /** Where the window is now: the route is in the hash or in the path, by which history the router uses. */
-function currentPath(): string {
+export function currentPath(): string {
   return window.location.hash.replace(/^#/, "") || window.location.pathname;
 }
 
 /** The loop session of the thread a route opens (`/<env>/<threadId>`). */
-function sessionIdAt(path: string): string | null {
+export function sessionIdAt(path: string): string | null {
   const [, environment, threadId] = path.split("/");
   if (!environment || !threadId || environment === "settings") return null;
   return loopSessionIdFor(decodeURIComponent(threadId));

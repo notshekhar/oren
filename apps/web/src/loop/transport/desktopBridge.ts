@@ -21,8 +21,8 @@ export interface LoopWindowBridge {
   zoomFactor?(): number;
   /** Zoom everything but the canvas (Settings → Interface size). */
   setInterfaceZoom?(factor: number): void;
-  /** A prompt's notification was clicked: open that thread. */
-  onOpenSession?(listener: (sessionId: string) => void): () => void;
+  /** A notification or the notch was clicked: open that thread, `onChanges` with its changes beside it. */
+  onOpenSession?(listener: (sessionId: string, onChanges: boolean) => void): () => void;
   /** ⌘+ / ⌘− / ⌘0, which the shell routes to the canvas. */
   onCanvasZoom?(listener: (step: "in" | "out" | "reset") => void): () => void;
 }
@@ -90,6 +90,8 @@ interface LoopDesktopBridge {
   machines?: LoopMachinesBridge;
   onboarding?: LoopOnboardingBridge;
   pet?: LoopPetBridge;
+  /** oren at the top of the screen. Its own module narrows it (notch/bridge.ts). */
+  notch?: unknown;
   /** Folder-less calls route here. */
   anchorCwd(): Promise<string | undefined>;
   fs?: LoopFilesystemBridge;

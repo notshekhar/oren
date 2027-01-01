@@ -16,6 +16,11 @@ function requireTurnCount(params: Params, key: string): number {
 export function checkpointHandlers(deps: CoreDeps): HandlerTable {
   const { store } = deps;
   return {
+    /** What the thread's last checkpointed turn changed, and when that was saved; null without one. */
+    "checkpoint.latest": (params) => {
+      const latest = store.checkpoints.latest(requireString(params, "sessionId"));
+      return latest && latest.turnCount > 0 ? { files: latest.files, createdAt: latest.createdAt } : null;
+    },
     /** The patch between two turns' checkpoints; 0 is the folder before the first turn. */
     "checkpoint.diff": async (params) => {
       const sessionId = requireString(params, "sessionId");

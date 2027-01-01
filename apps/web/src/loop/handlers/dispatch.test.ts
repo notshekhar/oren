@@ -2,7 +2,8 @@ import type { ClientOrchestrationCommand } from "@loop/contracts";
 import * as Effect from "effect/Effect";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { agentOptionOf, dispatchCommand, thinkingLevelOf } from "./dispatch.ts";
+import { dispatchCommand } from "./dispatch.ts";
+import { agentOptionOf, thinkingLevelOf } from "./pickedOptions.ts";
 import { useQueuedTurnsStore } from "../../queuedTurnsStore.ts";
 import {
   applyLoopEvent,

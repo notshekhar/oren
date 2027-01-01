@@ -54,6 +54,9 @@ import { Skills } from "./skills/index.js";
 import { connectOnboarding } from "./onboarding/bridge.js";
 import { isFirstLaunch } from "./onboarding/firstLaunch.js";
 import { OnboardingWindow } from "./onboarding/window.js";
+import { commitFiles } from "./notch/commit.js";
+import { OrenNotch } from "./notch/index.js";
+import { NotchSettingsStore } from "./notch/settings.js";
 import { OrenPet } from "./pet/index.js";
 import { petAppSettings } from "./pet/settings.js";
 import { openStore } from "./store/index.js";
@@ -95,6 +98,8 @@ const notifyAddonPath = resolve(distDirectory, "native", "notify.node");
 const pressesAddonPath = resolve(distDirectory, "native", "presses.node");
 /** What the pet sees of the desktop (pet-engine's native/desktop.mm), likewise. */
 const desktopAddonPath = resolve(distDirectory, "native", "desktop.node");
+/** A Mac's notch (native/notch.mm), likewise. */
+const notchAddonPath = resolve(distDirectory, "native", "notch.node");
 const earsAddonPath = resolve(distDirectory, "native", "ears.node");
 /** The window icon, copied into dist alongside the renderer by `build.ts`. */
 const appIconPath = resolve(distDirectory, "icon.png");
@@ -139,9 +144,10 @@ const devices = createDeviceService({
   simInputPath: resolve(distDirectory, "native", "oren-siminput"),
 });
 const petSettings = new PetSettingsStore(store.settings, { isDevBuild: !app.isPackaged });
+const notchSettings = new NotchSettingsStore(store.settings);
 const core = new OrenCore({
   store,
-  appSettings: petAppSettings(petSettings),
+  appSettings: [...petAppSettings(petSettings), ...notchSettings.appSettings],
   skills,
   devices,
   homeCwd: homedir(),
@@ -238,9 +244,9 @@ const appIcon = new AppIcon({
 const mainWindow = new MainWindow({ preloadPath, iconPath: () => appIcon.path ?? appIconPath, onLoad: connectTerminalPort });
 /** oren's story, told over the desktop on the first launch (onboarding/). */
 const onboarding = new OnboardingWindow(preloadPath);
-const openThread = (id: string) => {
+const openThread = (id: string, onChanges = false) => {
   mainWindow.reveal();
-  mainWindow.forwardWhenLoaded("loop:open-session", id);
+  mainWindow.forwardWhenLoaded("loop:open-session", { sessionId: id, onChanges });
 };
 const sessionRow = async (sessionId: string) => (await machines.call("session.get", { sessionId })) as DoneRow | null;
 /** The animal on the desktop (pet/). */
@@ -254,6 +260,23 @@ const pet = new OrenPet({
   mayBeSeen: () => !onboarding.current && (process.platform === "darwin" || mainWindow.current !== null),
   sessionRow,
   openThread,
+});
+/** What the agents are doing, at the top of the screen (notch/). */
+const notch = new OrenNotch({
+  settings: notchSettings,
+  page: { url: `${RENDERER_ORIGIN}/notch.html`, preloadPath },
+  addonPath: notchAddonPath,
+  iconPath: () => appIcon.path ?? appIconPath,
+  menuBarIconPath: resolve(distDirectory, "menuBarTemplate.png"),
+  call: (method, params) => machines.call(method, params),
+  machineName: (id) => store.machines.list().find((machine) => machine.id === id)?.name,
+  isOrenInFront: () => mainWindow.isFocused(),
+  mayBeSeen: () => !onboarding.current,
+  openThread,
+  openOren: () => mainWindow.reveal(),
+  commit: (sessionId, files, message) => commitFiles({ thread: sessionRow, host }, sessionId, files, message),
+  tellWindow: (channel, payload) => mainWindow.forward(channel, payload),
+  quit: () => app.quit(),
 });
 const forward = (channel: string, payload: unknown) => {
   mainWindow.forward(channel, payload);
@@ -309,8 +332,10 @@ app.whenReady().then(() => {
   handleAppScheme(machines.source);
   app.on("web-contents-created", (_event, contents) => keepPreviewLinksInPanel(contents));
 
+  const showNotification = systemNotifier(notifyAddonPath);
   const alerts = backgroundAlerts({
-    notify: systemNotifier(notifyAddonPath),
+    // One of the two says it, never both.
+    notify: (request) => (notch.speaks ? null : showNotification(request)),
     isFocused: () => mainWindow.isFocused(),
     window: () => mainWindow.current,
     open: openThread,
@@ -320,6 +345,7 @@ app.whenReady().then(() => {
   connectCore(core, forward, (message) => {
     alerts(message);
     pet.tap(message);
+    notch.tap(message);
     if (message.method === "session.status") keepAwake.status(message.params as SessionStatus);
   });
   machines.on("stayAwake", (on) => keepAwake.inUse(on));
@@ -330,6 +356,7 @@ app.whenReady().then(() => {
     if (message.method === "session.status" && !(sessionId && machines.follows(sessionId))) return;
     alerts(message);
     pet.tap(message);
+    notch.tap(message);
   });
   machines.start();
   // Left by earlier runs. Here, where only one oren of this profile gets to, and before any agent starts.
@@ -365,6 +392,9 @@ app.whenReady().then(() => {
   const openFirstWindow = () => (isFirstLaunch(store) ? onboarding.open("first") : mainWindow.open());
   openFirstWindow();
   pet.start();
+  notch.start();
+  app.on("browser-window-focus", () => notch.lookAgain());
+  app.on("browser-window-blur", () => notch.lookAgain());
 
   app.on("activate", () => {
     if (!mainWindow.current && !onboarding.current) openFirstWindow();
@@ -373,11 +403,12 @@ app.whenReady().then(() => {
 });
 
 app.on("window-all-closed", () => {
-  if (process.platform !== "darwin") app.quit();
+  if (process.platform !== "darwin" && !notch.keepsRunning) app.quit();
 });
 
 app.on("before-quit", () => {
   pet.stop();
+  notch.stop();
   // Killing the host takes its shells with it — they are its children — but
   // asking first gives each one a chance to die cleanly rather than being
   // orphaned mid-write.

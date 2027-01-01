@@ -79,6 +79,8 @@ export interface GitStackedActionInput {
     readonly commitMessage?: string | undefined;
     readonly featureBranch?: boolean | undefined;
     readonly filePaths?: readonly string[] | undefined;
+    /** Commits `filePaths` alone, and leaves what else is staged where it is. */
+    readonly onlyFilePaths?: boolean | undefined;
 }
 
 export interface GitStackedActionDeps {
@@ -371,7 +373,7 @@ export async function runStackedAction(
         const startedAt = Date.now();
         if (hookName) emit({ kind: "hook_started", hookName });
         try {
-            await gitOrThrow(cwd, ["commit", "-m", subject], {
+            await gitOrThrow(cwd, ["commit", "-m", subject, ...(input.onlyFilePaths && input.filePaths ? ["--", ...input.filePaths] : [])], {
                 operation: "git commit",
                 timeoutMs: COMMIT_TIMEOUT_MS,
                 onLine: (stream, text) => emit({ kind: "hook_output", hookName, stream, text }),

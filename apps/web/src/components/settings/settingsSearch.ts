@@ -1,6 +1,7 @@
 export type SettingsPath =
   | "/settings/general"
   | "/settings/appearance"
+  | "/settings/notch"
   | "/settings/pet"
   | "/settings/keybindings"
   | "/settings/source-control"
@@ -29,6 +30,7 @@ export interface SettingsSearchItem {
 export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/general": "General",
   "/settings/appearance": "Appearance",
+  "/settings/notch": "Notch",
   "/settings/pet": "Pet",
   "/settings/keybindings": "Keybindings",
   "/settings/source-control": "Source Control",
@@ -47,6 +49,7 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
 /** What stays this computer's whichever machine oren is on: it is about the window and the keys in front of the person. */
 export const THIS_COMPUTER_SETTINGS: ReadonlySet<SettingsPath> = new Set<SettingsPath>([
   "/settings/appearance",
+  "/settings/notch",
   "/settings/pet",
   "/settings/keybindings",
   "/settings/machines",
@@ -172,6 +175,26 @@ export const SETTINGS_SEARCH_ITEMS = [
     id: "text-generation-model",
     title: "Text generation model",
     to: "/settings/general",
+  },
+  {
+    id: "notch",
+    title: "Notch",
+    to: "/settings/notch",
+  },
+  {
+    id: "notch-cards",
+    title: "Questions and finished threads open by themselves",
+    to: "/settings/notch",
+  },
+  {
+    id: "notch-shortcut",
+    title: "Shortcut for a new job",
+    to: "/settings/notch",
+  },
+  {
+    id: "notch-hidden",
+    title: "Hide the notch when I share my screen",
+    to: "/settings/notch",
   },
   {
     id: "pet",

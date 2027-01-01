@@ -43,9 +43,12 @@ const NOTIFY_ADDON: NodeAddon = { name: "notify", folder: join(here, "native"), 
 /** src/window/pressesElsewhere.ts loads it. */
 const PRESSES_ADDON: NodeAddon = { name: "presses", folder: join(here, "native"), frameworks: ["AppKit"] };
 
-/** What a pet sees and hears of the desktop, macOS notifications, and presses outside oren. pet-engine has none for Linux. */
+/** src/notch/native.ts loads it. */
+const NOTCH_ADDON: NodeAddon = { name: "notch", folder: join(here, "native"), frameworks: ["AppKit"] };
+
+/** What a pet sees and hears of the desktop, macOS notifications, presses outside oren, and a Mac's notch. pet-engine has none for Linux. */
 const NODE_ADDONS: Partial<Record<NodeJS.Platform, readonly NodeAddon[]>> = {
-  darwin: [NOTIFY_ADDON, PRESSES_ADDON, ...petAddons()],
+  darwin: [NOTIFY_ADDON, PRESSES_ADDON, NOTCH_ADDON, ...petAddons()],
   win32: petAddons(),
 };
 
@@ -116,6 +119,8 @@ await compileTailnet(join(dist, "native"), hostTarget());
 // instead; on the other two an absent icon is the default Electron diamond.
 const iconSource = join(here, "..", "..", "branding", "icon-512.png");
 if (await exists(iconSource)) await cp(iconSource, join(dist, "icon.png"));
+// src/notch/tray.ts. macOS takes the sharper one by its name.
+for (const name of ["menuBarTemplate.png", "menuBarTemplate@2x.png"]) await cp(join(dirname(iconSource), name), join(dist, name));
 
 console.log("desktop bundle ready:");
 console.log(`  main     ${join(dist, "main", "index.cjs")} -> app.cjs`);

@@ -1,0 +1,511 @@
+/* Black like the Mac's own notch, which it has to be one with, in light and in dark. */
+html,
+body {
+  margin: 0;
+  overflow: hidden;
+  background: transparent;
+}
+
+.notch,
+.notch-menu {
+  --muted: #9299a8;
+  --raised: #1c2028;
+  --blue: #2f62ea;
+  --amber: #f0a92e;
+  --green: #34c98a;
+  --red: #f0625d;
+  color: #f2f4f8;
+  font-size: 13px;
+  line-height: 1.45;
+  user-select: none;
+}
+.notch-menu {
+  background: #16181d;
+}
+.notch-menu .card {
+  padding: 12px 14px;
+  animation: none;
+}
+.notch {
+  --moves: 0.26s cubic-bezier(0.32, 0.72, 0, 1);
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  transition:
+    width var(--moves),
+    height var(--moves),
+    opacity 0.2s;
+}
+/* The ears: black that runs out into the edge of the screen, so the notch grows from it. */
+.notch::before,
+.notch::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  width: var(--ear);
+  height: var(--ear);
+  transition:
+    width var(--moves),
+    height var(--moves);
+}
+.notch::before {
+  right: 100%;
+  background: radial-gradient(circle farthest-side at 0 100%, transparent 96%, #000);
+}
+.notch::after {
+  left: 100%;
+  background: radial-gradient(circle farthest-side at 100% 100%, transparent 96%, #000);
+}
+.shape {
+  position: relative;
+  box-sizing: border-box;
+  height: 100%;
+  overflow: hidden;
+  background: #000;
+  border-radius: 0 0 13px 13px;
+  /* Apple's kind of corner, which eases into its curve. */
+  corner-shape: squircle;
+  transition: border-radius var(--moves);
+}
+.open .shape {
+  border-radius: 0 0 36px 36px;
+}
+.pill .shape {
+  border-radius: 18px;
+  background: #15181f;
+  box-shadow: inset 0 0 0 1px #2c3344;
+}
+.notch.away {
+  opacity: 0;
+}
+
+.strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  box-sizing: border-box;
+  padding: 0 14px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.marks {
+  display: flex;
+  gap: 6px;
+}
+.mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  font-size: 9px;
+}
+.mark.large {
+  width: 22px;
+  height: 22px;
+}
+.mark svg {
+  width: 100%;
+  height: 100%;
+}
+/* oren's o. A notch that says nothing has it only where the screen has no notch of its own. */
+.o {
+  box-sizing: border-box;
+  width: 13px;
+  height: 13px;
+  border: 3px solid #8faeff;
+  border-radius: 50%;
+}
+.notch.around:not(.open) .strip.idle .o {
+  visibility: hidden;
+}
+.says {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #c9cfdb;
+}
+.says::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #8faeff;
+}
+.asks .says {
+  color: var(--amber);
+}
+.asks .says::before {
+  background: var(--amber);
+}
+.done .says::before {
+  background: var(--green);
+}
+.failed .says::before {
+  background: var(--red);
+}
+/* A few hops and no more: it is at the edge of somebody's eye for as long as nobody answers. */
+.strip.asks .mark:first-child {
+  animation: hop 0.5s ease-in-out 4;
+}
+@keyframes hop {
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+.body {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  transition: opacity 0.09s;
+  /* A layer of its own: words that are laid out again in every frame shiver as the notch grows. */
+  will-change: transform, opacity;
+}
+.body.leaving {
+  opacity: 0;
+  pointer-events: none;
+}
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 30rem;
+  overflow-y: auto;
+  padding: 10px 16px 14px;
+  animation: appear 0.18s cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.head div {
+  min-width: 0;
+}
+.head b,
+.head span:not(.mark) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.notch b,
+.notch-menu b {
+  font-weight: 600;
+}
+.head span:not(.mark),
+.empty,
+.count {
+  color: var(--muted);
+}
+.empty {
+  padding: 6px 0;
+}
+.words {
+  color: #d4d9e3;
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+  user-select: text;
+}
+.trouble {
+  color: var(--red);
+}
+.asked {
+  user-select: text;
+}
+.asked code {
+  display: block;
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.card footer,
+.offers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.card footer i {
+  flex: 1;
+}
+/* On a line of its own as soon as it does not fit beside the rest, rather than in two pieces. */
+.answers {
+  display: flex;
+  flex: 1 0 auto;
+  max-width: 100%;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 5px 11px;
+  border-radius: 8px;
+  background: var(--raised);
+  color: inherit;
+  text-align: left;
+  transition: background 0.12s;
+}
+.button svg,
+.choice svg,
+.chip svg {
+  flex: none;
+  width: 13px;
+  height: 13px;
+}
+.button:hover {
+  background: #2a303b;
+}
+.button.main {
+  background: var(--blue);
+  color: #fff;
+}
+.button.main:hover {
+  background: #4474f2;
+}
+.button.quiet {
+  padding-inline: 7px;
+  background: none;
+  color: var(--muted);
+}
+.button.quiet:hover {
+  color: #f2f4f8;
+}
+.button:disabled {
+  opacity: 0.55;
+}
+.notch :focus-visible,
+.notch-menu :focus-visible {
+  outline: 2px solid #5a92ff;
+  outline-offset: 1px;
+}
+
+.field,
+.commit input {
+  border-radius: 10px;
+  background: #14181f;
+  box-shadow: inset 0 0 0 1px #262c38;
+}
+.field {
+  display: flex;
+  align-items: flex-end;
+  padding: 3px;
+}
+.field:focus-within,
+.commit input:focus {
+  box-shadow: inset 0 0 0 1px #5a92ff;
+}
+.notch .field textarea,
+.notch-menu .field textarea,
+.notch .commit input {
+  width: 100%;
+  padding: 6px 9px;
+  border: 0;
+  outline: 0;
+  resize: none;
+  color: inherit;
+}
+.field textarea {
+  background: none;
+  field-sizing: content;
+  max-height: 9em;
+}
+.field textarea::placeholder {
+  color: #737b8b;
+}
+.field button {
+  flex: none;
+  padding: 8px;
+  border-radius: 8px;
+  color: #8faeff;
+}
+.field button:disabled {
+  color: #4a5160;
+}
+.field svg {
+  width: 14px;
+  height: 14px;
+}
+.commit {
+  display: grid;
+  gap: 8px;
+}
+
+.changes {
+  display: grid;
+  gap: 3px;
+  font: 12px/1.5 var(--font-mono, monospace);
+}
+.changes li {
+  display: flex;
+  gap: 10px;
+}
+/* The end of a path says more than its start. */
+.changes bdi {
+  flex: 1;
+  overflow: hidden;
+  direction: rtl;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.changes span {
+  flex: 1;
+  color: var(--muted);
+}
+.changes em {
+  font-style: normal;
+}
+.changes ins {
+  color: var(--green);
+  text-decoration: none;
+}
+.changes del {
+  color: var(--red);
+  text-decoration: none;
+}
+
+.rows {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0 -8px;
+}
+.rows .empty {
+  padding-inline: 8px;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: 9px;
+  text-align: left;
+}
+.row:hover {
+  background: #171b23;
+}
+.row > span:not(.mark) {
+  flex: 1;
+  min-width: 0;
+}
+.row b,
+.row small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+}
+.row b {
+  font-weight: 550;
+}
+.row small,
+.row time {
+  font-size: 12px;
+  color: var(--muted);
+}
+.row small.asks {
+  color: var(--amber);
+}
+.row small.failed {
+  color: var(--red);
+}
+
+.with,
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.with:empty {
+  display: none;
+}
+.choice,
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 4px 9px;
+  overflow: hidden;
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 12.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chip {
+  background: var(--raised);
+  color: inherit;
+}
+.choice > span:not(.mark) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.choice:hover {
+  color: #f2f4f8;
+}
+.choice[aria-checked="true"] {
+  background: #1d3470;
+  color: #f2f4f8;
+}
+
+.targets {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 8px;
+}
+.target {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 84px;
+  padding: 10px 8px;
+  border-radius: 12px;
+  background: #14181f;
+}
+.target.over {
+  background: #1d3470;
+  box-shadow: inset 0 0 0 1px #5a92ff;
+}
+/* Or the pointer leaves the target each time it reaches something in it. */
+.target * {
+  pointer-events: none;
+}
+.target span:not(.mark) {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 12px;
+  text-align: center;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .notch,
+  .notch * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

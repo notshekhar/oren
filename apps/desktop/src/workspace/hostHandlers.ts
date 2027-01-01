@@ -181,6 +181,7 @@ export function createHostHandlers(services: HostServices): HostTable {
                         commitMessage: p["commitMessage"] as string | undefined,
                         featureBranch: p["featureBranch"] as boolean | undefined,
                         filePaths: p["filePaths"] as string[] | undefined,
+                        onlyFilePaths: p["onlyFilePaths"] as boolean | undefined,
                     },
                     {
                         emit: (progress) => services.notify(HOST_CHANNELS.gitAction, { ...stamp, ...progress }),

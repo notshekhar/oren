@@ -9,6 +9,7 @@ import "@fontsource/jetbrains-mono/500.css";
 import "./index.css";
 import "./themes/registerSyntaxThemes";
 
+import { ThreadId } from "@loop/contracts";
 import { isElectron, ownsWindowChrome } from "./env";
 import { getRouter } from "./router";
 import {
@@ -20,6 +21,8 @@ import { installSelectionShimmer } from "./lib/selectionShimmer";
 import { installZoom } from "./lib/zoom";
 import { installUnseenThreads } from "./lib/unseenThreads";
 import { loopWindow } from "./loop/transport";
+import { connectNotch } from "./notch/ownWindow";
+import { useRightPanelStore } from "./rightPanelStore";
 import { clientThreadIdFor } from "./loop/handlers/dispatch";
 import { environmentOfThread } from "./state/entities";
 import { installAppActivity } from "./lib/appActivity";
@@ -42,15 +45,16 @@ if (ownsWindowChrome) {
 guardEmbeddedPages();
 installZoom();
 installSelectionShimmer();
-installUnseenThreads((listener) => history.subscribe(({ location }) => listener(location.pathname)));
+const onNavigate = (listener: (path: string) => void) => history.subscribe(({ location }) => listener(location.pathname));
+installUnseenThreads(onNavigate);
+connectNotch(onNavigate);
 
-// A prompt's notification was clicked (desktop shell): open its thread.
-loopWindow()?.onOpenSession?.((sessionId) => {
-  const threadId = clientThreadIdFor(sessionId);
-  void router.navigate({
-    to: "/$environmentId/$threadId",
-    params: { environmentId: environmentOfThread(threadId), threadId },
-  });
+// A notification or the notch was clicked (desktop shell): open its thread.
+loopWindow()?.onOpenSession?.((sessionId, onChanges) => {
+  const threadId = ThreadId.make(clientThreadIdFor(sessionId));
+  const environmentId = environmentOfThread(threadId);
+  if (onChanges) useRightPanelStore.getState().open({ environmentId, threadId }, "diff");
+  void router.navigate({ to: "/$environmentId/$threadId", params: { environmentId, threadId } });
 });
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(

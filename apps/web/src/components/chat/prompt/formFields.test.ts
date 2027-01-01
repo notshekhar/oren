@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { promptContentOf, promptFieldsOf } from "./PromptCard";
+import { contentOf, fieldsOf } from "./formFields";
 
 describe("prompt forms", () => {
   it("reads Claude's AskUserQuestion: radios, checkboxes, Other beside each, previews", () => {
-    const fields = promptFieldsOf({
+    const fields = fieldsOf({
       type: "object",
       properties: {
         question_0: {
@@ -29,12 +29,12 @@ describe("prompt forms", () => {
     expect(fields[0]!.question).toBe("Where should it appear?");
     expect(fields[0]!.choices[0]).toEqual({ value: "Inline", label: "Inline", description: "In the chat", preview: "<card/>" });
     expect(
-      promptContentOf(fields, { question_0: "Inline", question_0_custom: "  near the input ", question_1: ["A", "B"], question_1_custom: "" }),
+      contentOf(fields, { question_0: "Inline", question_0_custom: "  near the input ", question_1: ["A", "B"], question_1_custom: "" }),
     ).toEqual({ question_0: "Inline", question_0_custom: "near the input", question_1: ["A", "B"] });
   });
 
   it("reads Codex's request_user_input: question as title, note fields, secrets, required", () => {
-    const fields = promptFieldsOf({
+    const fields = fieldsOf({
       type: "object",
       required: ["db", "token"],
       properties: {

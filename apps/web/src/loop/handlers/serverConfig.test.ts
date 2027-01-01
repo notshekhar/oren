@@ -90,7 +90,7 @@ describe("what counts as an environment change", () => {
 /**
  * The composer's TraitsPicker draws entirely from `optionDescriptors` and
  * renders nothing when a model declares none — which is why loop had no
- * effort control at all. `dispatch.ts` `thinkingLevelOf` is the other half:
+ * effort control at all. `pickedOptions.ts` `thinkingLevelOf` is the other half:
  * it turns the selection back into `session.send`'s `thinking`.
  */
 const reasoningModel = { id: "anthropic/opus", provider: "anthropic", reasoning: true };

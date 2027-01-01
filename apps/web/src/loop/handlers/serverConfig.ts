@@ -144,7 +144,7 @@ function platformArch(): "arm64" | "x64" {
  * loop's thinking levels, mirroring `packages/core/src/agent/thinking.ts`
  * (`THINKING_LEVELS` + `THINKING_LEVEL_DESCRIPTIONS`). Duplicated rather than
  * imported because this bundle is browser-only and cannot reach into core;
- * `dispatch.ts` `thinkingLevelOf` validates against the same list on the way
+ * `pickedOptions.ts` `thinkingLevelOf` validates against the same list on the way
  * back out, so a drift here degrades to "loop uses its own setting" rather
  * than to a bad request.
  */

@@ -21,6 +21,7 @@ import {
   KeyboardIcon,
   LaptopMinimalIcon,
   PaletteIcon,
+  PanelTopIcon,
   PawPrintIcon,
   PlugIcon,
   SearchIcon,
@@ -58,6 +59,7 @@ const SETTINGS_SECTION_ICONS: Readonly<
 > = {
   "/settings/general": Settings2Icon,
   "/settings/appearance": PaletteIcon,
+  "/settings/notch": PanelTopIcon,
   "/settings/pet": PawPrintIcon,
   "/settings/keybindings": KeyboardIcon,
   "/settings/source-control": GitBranchIcon,
@@ -94,6 +96,7 @@ const ADVERTISED_SETTINGS_PATHS: ReadonlySet<SettingsPath> = new Set([
   "/settings/scheduled-tasks",
   "/settings/archived",
   "/settings/appearance",
+  "/settings/notch",
   "/settings/pet",
   "/settings/keybindings",
 ]);
