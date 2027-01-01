@@ -56,6 +56,7 @@ import { isFirstLaunch } from "./onboarding/firstLaunch.js";
 import { OnboardingWindow } from "./onboarding/window.js";
 import { commitFiles } from "./notch/commit.js";
 import { OrenNotch } from "./notch/index.js";
+import { NotchRest } from "./notch/rest.js";
 import { NotchSettingsStore } from "./notch/settings.js";
 import { OrenPet } from "./pet/index.js";
 import { petAppSettings } from "./pet/settings.js";
@@ -275,6 +276,7 @@ const notch = new OrenNotch({
   openThread,
   openOren: () => mainWindow.reveal(),
   commit: (sessionId, files, message) => commitFiles({ thread: sessionRow, host }, sessionId, files, message),
+  rest: new NotchRest({ sessions: store.sessions, host }),
   tellWindow: (channel, payload) => mainWindow.forward(channel, payload),
   quit: () => app.quit(),
 });

@@ -220,6 +220,18 @@ export class Sessions {
     return rows.map(toSession);
   }
 
+  /**
+   * How many threads the person wrote in since then, without their helpers and
+   * asides. A new one has the time it was made until it is written in, and an
+   * imported one keeps it.
+   */
+  promptedSince(since: number): number {
+    const row = this.#db
+      .prepare("SELECT COUNT(*) AS count FROM sessions WHERE last_prompt_at >= ? AND last_prompt_at > created_at AND (parent_id IS NULL OR kind = 'branch')")
+      .get(since) as { count: number };
+    return row.count;
+  }
+
   /** Active pinned threads, newest pin first; only `cwd`'s when given. */
   pinned(cwd?: string): SessionRow[] {
     const rows = (
@@ -303,9 +315,9 @@ export class Sessions {
       .run(provider, model, JSON.stringify(agents), this.#now(), id);
   }
 
-  /** The person wrote in the thread. */
+  /** The person wrote in the thread. Later than it was made, even in the same millisecond: `promptedSince` goes by that. */
   notePrompt(id: string): void {
-    this.#db.prepare("UPDATE sessions SET last_prompt_at = ? WHERE id = ?").run(this.#now(), id);
+    this.#db.prepare("UPDATE sessions SET last_prompt_at = MAX(?, created_at + 1) WHERE id = ?").run(this.#now(), id);
   }
 
   /** Kept only the first time: it titles the thread until it is named. */

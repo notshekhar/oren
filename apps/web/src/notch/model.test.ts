@@ -11,6 +11,7 @@ const state = (more: Partial<NotchState> = {}): NotchState => ({
   asking: [],
   working: [],
   finished: [],
+  today: 0,
   mayOpen: true,
   quietUntil: null,
   place: { kind: "notch", notchWidth: 200, height: 38, stays: true },
@@ -91,5 +92,20 @@ describe("what the closed notch says", () => {
     expect(headlineOf(state({ working, finished: [{ ...ended("c"), failed: true }] })).tone).toBe("failed");
     expect(headlineOf(state({ working, finished: [ended("c")] }))).toEqual({ tone: "working", text: "1 working", agents: ["codex-cli"] });
     expect(headlineOf(state()).tone).toBe("idle");
+  });
+});
+
+describe("at rest", () => {
+  it("says how much was done today, and nothing on a day without any", () => {
+    expect(headlineOf(state({ today: 7 }))).toEqual({ tone: "today", text: "today", agents: [], count: "7 done" });
+    expect(headlineOf(state()).tone).toBe("idle");
+    expect(headlineOf(state({ today: 7, working: [works("a")] })).tone).toBe("working");
+  });
+
+  it("stays while somebody writes in it, whatever the pointer and the agents do, and goes when it is closed", () => {
+    const writing: Action[] = [{ type: "hover", on: true }, { type: "writing", on: true }, { type: "hover", on: false }, now({ asking: [asks("a")] })];
+    expect(shown(...writing)).toBe("list");
+    expect(shown(...writing, { type: "writing", on: false })).toBe("ask a");
+    expect(shown(...writing, { type: "close" })).toBe("closed");
   });
 });

@@ -121,6 +121,17 @@ body {
 .notch.around:not(.open) .strip.idle .o {
   visibility: hidden;
 }
+.marks .count {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: #c9cfdb;
+}
+.marks .count svg {
+  width: 12px;
+  height: 12px;
+  color: var(--green);
+}
 .says {
   display: flex;
   align-items: center;
@@ -133,6 +144,12 @@ body {
   height: 6px;
   border-radius: 50%;
   background: #8faeff;
+}
+.today .says {
+  color: var(--muted);
+}
+.today .says::before {
+  content: none;
 }
 .asks .says {
   color: var(--amber);
@@ -204,8 +221,7 @@ body {
   font-weight: 600;
 }
 .head span:not(.mark),
-.empty,
-.count {
+.empty {
   color: var(--muted);
 }
 .empty {
@@ -399,7 +415,7 @@ body {
   border-radius: 9px;
   text-align: left;
 }
-.row:hover {
+button.row:hover {
   background: #171b23;
 }
 .row > span:not(.mark) {
@@ -427,6 +443,107 @@ body {
 }
 .row small.failed {
   color: var(--red);
+}
+
+.rows[hidden] {
+  display: none;
+}
+
+.field.start {
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 12px;
+  color: #737b8b;
+  text-align: left;
+  transition: box-shadow 0.12s;
+}
+.field.start:hover {
+  box-shadow: inset 0 0 0 1px #3a4355;
+}
+.part {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1px;
+}
+.part h2 {
+  color: var(--muted);
+  font-size: 11.5px;
+}
+.part .field,
+.part .commit {
+  margin-block: 3px 6px;
+}
+.item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.item .row {
+  flex: 1;
+  min-width: 0;
+  margin-left: -8px;
+  padding-block: 5px;
+}
+.item .row > svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  color: var(--muted);
+}
+.item .button {
+  padding-block: 3px;
+  font-size: 12px;
+}
+.picks {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  max-height: 132px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #333b4a transparent;
+}
+.picks button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 0;
+  font: 12px/1.5 var(--font-mono, monospace);
+}
+.picks .all {
+  color: #8faeff;
+  font: inherit;
+  font-size: 12px;
+}
+.picks i {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  background: var(--blue);
+}
+.picks svg {
+  width: 10px;
+  height: 10px;
+  stroke-width: 3;
+}
+.picks [aria-checked="false"] {
+  color: var(--muted);
+}
+.picks [aria-checked="false"] i {
+  background: none;
+  box-shadow: inset 0 0 0 1px #3a4355;
+}
+.picks [aria-checked="false"] svg {
+  display: none;
+}
+/* The end of a path says more than its start. */
+.picks bdi {
+  overflow: hidden;
+  direction: rtl;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .with {

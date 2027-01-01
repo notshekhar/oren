@@ -3,19 +3,14 @@ import { BellOffIcon, BellIcon, PlusIcon } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 
 import { plainLine } from "../lib/plainLine";
+import { AtRest } from "./AtRest";
 import { loopNotch, type NotchState, type NotchThread } from "./bridge";
 import { AgentMark, Button } from "./parts";
+import { lasted } from "./time";
 
 const MINUTE_MS = 60_000;
 const QUIET_MS = 60 * MINUTE_MS;
 const WORDS_SHOWN = 90;
-
-/** "now", "4 min", "1 h 20". */
-function lasted(ms: number): string {
-  const minutes = Math.floor(ms / MINUTE_MS);
-  if (minutes < 1) return "now";
-  return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60}`;
-}
 
 /** The time, again every minute, for as long as the list is open. */
 function useNow(): number {
@@ -53,23 +48,33 @@ export interface ThreadListProps {
   readonly onOpen: (sessionId: string) => void;
   readonly onNew: () => void;
   readonly onOpenOren: () => void;
+  /** Somebody writes a reply or a commit message in it. */
+  readonly onWriting?: (on: boolean) => void;
 }
 
-export function ThreadList({ state: { asking, working, finished, quietUntil }, onPick, onOpen, onNew, onOpenOren }: ThreadListProps) {
+export function ThreadList({ state: { asking, working, finished, quietUntil }, onPick, onOpen, onNew, onOpenOren, onWriting }: ThreadListProps) {
   const now = useNow();
+  const [isWriting, setWriting] = useState(false);
+  const isEmpty = asking.length + working.length + finished.length === 0;
+  // Something that starts now must not take the field away from under somebody's words.
+  const isAtRest = isEmpty || isWriting;
+  const write = (on: boolean) => {
+    setWriting(on);
+    onWriting?.(on);
+  };
   const askers = new Set(asking.map(({ id }) => id));
   return (
     <section className="card">
-      <div className="rows">
+      <div className="rows" hidden={isEmpty}>
         {asking.map((thread) => <Row key={thread.prompt.id} thread={thread} tone="asks" says="Asks you something" onClick={() => onPick(thread.id)} />)}
         {working.filter(({ id }) => !askers.has(id)).map((thread) => <Row key={thread.id} thread={thread} tone="works" says={thread.doing} time={lasted(now - thread.startedAt)} onClick={() => onOpen(thread.id)} />)}
         {finished.map((thread) => (
           <Row key={thread.id} thread={thread} tone={thread.failed ? "failed" : "done"} says={plainLine(thread.reply, WORDS_SHOWN) || (thread.failed ? "Stopped" : "Done")} time={lasted(now - thread.endedAt)} onClick={() => onPick(thread.id)} />
         ))}
-        {asking.length + working.length + finished.length === 0 ? <p className="empty">Nothing is running.</p> : null}
       </div>
+      {isAtRest ? <AtRest onNew={onNew} onOpen={onOpen} onWriting={write} /> : null}
       <footer>
-        <Button onClick={onNew}><PlusIcon /> New job</Button>
+        {isAtRest ? null : <Button onClick={onNew}><PlusIcon /> New job</Button>}
         <Quiet until={quietUntil} />
         <i />
         {finished.length ? <Button tone="quiet" onClick={() => loopNotch()?.forget(finished.map(({ id }) => id))}>Clear</Button> : null}

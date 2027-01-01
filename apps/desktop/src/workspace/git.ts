@@ -14,3 +14,4 @@ export { type GitRef, type GitRefs, listRefs, baseBranchFor } from "./git/refs";
 export { type GitFileChange, type GitStatus, status } from "./git/status";
 export { type GitDiffPreviewSource, type GitDiffPreview, diffPreview } from "./git/diffPreview";
 export { init } from "./git/init";
+export { uncommitted } from "./git/uncommitted";

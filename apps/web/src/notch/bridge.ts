@@ -13,6 +13,7 @@ export type {
   NotchThread,
   Size,
   Summons,
+  UncommittedRepo,
   WorkingThread,
 } from "../../../desktop/src/notch/protocol";
 export type { NotchBridge };

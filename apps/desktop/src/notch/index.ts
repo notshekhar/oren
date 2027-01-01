@@ -12,6 +12,7 @@ import { NotchMenu } from "./menu.js";
 import { openNotchNative, type NotchNative } from "./native.js";
 import { placeOn, type Placed } from "./place.js";
 import { NOTCH_CHANNELS, type NotchSettings, type NotchSettingsView, type NotchState, type Size, type Summons } from "./protocol.js";
+import type { NotchRest } from "./rest.js";
 import { NotchSettingsStore } from "./settings.js";
 import { NotchShortcut } from "./shortcut.js";
 import { NotchThreads, type NotchThreadsDeps } from "./threads.js";
@@ -36,6 +37,8 @@ export interface OrenNotchDeps {
   readonly openOren: () => void;
   /** Commits these files, or throws saying why not. */
   readonly commit: (sessionId: string, files: readonly string[], message: string) => Promise<void>;
+  /** What it says while nothing runs. */
+  readonly rest: NotchRest;
   readonly tellWindow: (channel: string, payload: unknown) => void;
   readonly quit: () => void;
 }
@@ -103,6 +106,7 @@ export class OrenNotch {
     screen.on("display-added", replace);
     screen.on("display-removed", replace);
     screen.on("display-metrics-changed", replace);
+    this.#deps.rest.watchDays(() => this.#tell());
     this.#apply();
   }
 
@@ -110,6 +114,7 @@ export class OrenNotch {
     this.#isStarted = false;
     clearTimeout(this.#quietTimer);
     this.#threads.stop();
+    this.#deps.rest.stop();
     this.#shortcut.release();
     this.#tray.show(false);
     this.#menu.close();
@@ -133,7 +138,7 @@ export class OrenNotch {
   }
 
   #listen(): void {
-    const { openThread, openOren, settings, tellWindow } = this.#deps;
+    const { openThread, openOren, settings, tellWindow, rest } = this.#deps;
     ipcMain.on(NOTCH_CHANNELS.ready, () => this.#tell());
     ipcMain.on(NOTCH_CHANNELS.fit, (_event, size: Size, room: Size | null) => this.#window?.fit(size, room));
     ipcMain.on(NOTCH_CHANNELS.fitMenu, (_event, height: number) => this.#menu.fit(height));
@@ -152,6 +157,8 @@ export class OrenNotch {
     });
     ipcMain.handle(NOTCH_CHANNELS.copied, () => clipboard.readText().trim().slice(0, MOST_COPIED));
     ipcMain.handle(NOTCH_CHANNELS.commit, (_event, sessionId: string, message: string) => this.#commit(sessionId, message));
+    ipcMain.handle(NOTCH_CHANNELS.uncommitted, () => rest.uncommitted());
+    ipcMain.handle(NOTCH_CHANNELS.commitIn, (_event, folder: string, files: string[], message: string) => rest.commit(folder, files, message));
     ipcMain.handle(NOTCH_CHANNELS.settings, () => (canPlaceWindows ? this.#settingsView : null));
     ipcMain.handle(NOTCH_CHANNELS.saveSettings, (_event, changes: Partial<NotchSettings>) => settings.save(changes));
   }
@@ -218,8 +225,12 @@ export class OrenNotch {
   #tell(): void {
     if (!this.#placed) return;
     this.#labelTray();
+    const { lists } = this.#threads;
+    const isAtRest = lists.asking.length + lists.working.length + lists.finished.length === 0;
     const state: NotchState = {
-      ...this.#threads.lists,
+      ...lists,
+      // Not counted for every word an agent says: it is only shown at rest.
+      today: isAtRest ? this.#deps.rest.today : 0,
       mayOpen: this.#settings.cards && this.#quietUntil === null && !this.#deps.isOrenInFront(),
       quietUntil: this.#quietUntil,
       place: this.#placed.place,

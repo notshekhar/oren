@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useEffectEvent } from "../hooks/useEffectEvent";
 import { plainLine } from "../lib/plainLine";
 import { type ChangedFile, type FinishedThread, loopNotch } from "./bridge";
+import { CommitField, filesOf } from "./CommitField";
 import { reply } from "./jobs";
 import { LimitActions } from "./LimitActions";
 import { Button, CardHead, MessageField, Trouble, useAct, useAgentName } from "./parts";
@@ -15,7 +16,6 @@ const WORDS_SHOWN = 380;
 const FILES_SHOWN = 4;
 
 const sum = (files: readonly ChangedFile[], what: "additions" | "deletions") => files.reduce((total, file) => total + file[what], 0);
-const filesOf = (count: number): string => `${count} ${count === 1 ? "file" : "files"}`;
 
 function Lines({ additions, deletions }: Pick<ChangedFile, "additions" | "deletions">) {
   return <em><ins>+{additions}</ins> <del>−{deletions}</del></em>;
@@ -29,32 +29,6 @@ function Changes({ files }: { readonly files: readonly ChangedFile[] }) {
       ))}
       {files.length > FILES_SHOWN ? <li><span>and {filesOf(files.length - FILES_SHOWN)} more</span><Lines additions={sum(files.slice(FILES_SHOWN), "additions")} deletions={sum(files.slice(FILES_SHOWN), "deletions")} /></li> : null}
     </ul>
-  );
-}
-
-/** The message first: nothing is committed under one nobody has read. */
-function CommitField({ thread, onDone, onCancel }: { readonly thread: FinishedThread; readonly onDone: () => void; readonly onCancel: () => void }) {
-  const [message, setMessage] = useState(thread.title);
-  const { isBusy, error, act } = useAct();
-  const commit = async () => {
-    if (await act(() => loopNotch()!.commit(thread.id, message.trim()))) onDone();
-  };
-  return (
-    <form
-      className="commit"
-      onSubmit={(event) => {
-        event.preventDefault();
-        void commit();
-      }}
-    >
-      <input aria-label="Commit message" value={message} disabled={isBusy} onChange={(event) => setMessage(event.target.value)} />
-      <Trouble>{error}</Trouble>
-      <footer>
-        <i />
-        <Button tone="quiet" disabled={isBusy} onClick={onCancel}>Cancel</Button>
-        <Button tone="main" type="submit" disabled={isBusy || message.trim() === ""}>{isBusy ? "Committing…" : `Commit ${filesOf(thread.files.length)}`}</Button>
-      </footer>
-    </form>
   );
 }
 
@@ -89,7 +63,7 @@ export function DoneCard({ thread, goesAway, onPass, onOpen }: DoneCardProps) {
       {words ? <p className="words">{words}</p> : null}
       {files.length ? <Changes files={files} /> : null}
       {limit ? <LimitActions thread={thread} /> : null}
-      {commit === "asking" ? <CommitField thread={thread} onDone={() => setCommit("done")} onCancel={() => setCommit("none")} /> : null}
+      {commit === "asking" ? <CommitField firstMessage={thread.title} count={files.length} onCommit={(message) => loopNotch()!.commit(thread.id, message)} onDone={() => setCommit("done")} onCancel={() => setCommit("none")} /> : null}
       {commit !== "asking" && !limit ? <MessageField label={`Reply to ${agent}`} isBusy={isBusy} onSend={(text) => void act(() => reply(thread.id, text))} /> : null}
       <Trouble>{error}</Trouble>
       {commit === "asking" ? null : (

@@ -17,6 +17,7 @@
  * or a path called `; rm -rf /` stays a name.
  */
 import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
 import { access, constants } from "node:fs/promises";
 import { isAbsolute, join } from "node:path";
 
@@ -212,6 +213,12 @@ async function upstreamOf(cwd: string, branch: string): Promise<string | null> {
     return ref?.trim() || null;
 }
 
+/** Without the files whose deletion is staged already: git knows those no more, and `add` refuses them all for one. */
+async function stageable(cwd: string, paths: readonly string[]): Promise<readonly string[]> {
+    const listed = new Set((await readGit(cwd, ["ls-files", "-z", "--", ...paths]))?.split("\0"));
+    return paths.filter((path) => listed.has(path) || existsSync(join(cwd, path)) || path.endsWith("/"));
+}
+
 async function hasStagedChanges(cwd: string): Promise<boolean> {
     // --quiet exits 1 when there IS a difference, so a null (non-zero) answer
     // means "something is staged".
@@ -337,7 +344,8 @@ export async function runStackedAction(
         if (input.filePaths?.length) {
             // `--` so a path that looks like a flag stays a path. `-A` on a pathspec
             // also picks up deletions, which plain `add` would miss.
-            await gitOrThrow(cwd, ["add", "-A", "--", ...input.filePaths], { operation: "git add" });
+            const paths = await stageable(cwd, input.filePaths);
+            if (paths.length) await gitOrThrow(cwd, ["add", "-A", "--", ...paths], { operation: "git add" });
         } else {
             await gitOrThrow(cwd, ["add", "-A"], { operation: "git add" });
         }

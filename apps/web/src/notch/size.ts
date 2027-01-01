@@ -20,7 +20,7 @@ export interface Shape extends Size {
   readonly ear: number;
 }
 
-const OPEN_WIDTH: Readonly<Record<Exclude<View["kind"], "closed">, number>> = { ask: 430, done: 430, list: 430, drop: 430, new: 470 };
+const OPEN_WIDTH: Readonly<Record<Exclude<View["kind"], "closed">, number>> = { ask: 430, done: 430, list: 470, drop: 430, new: 470 };
 
 /** The strip stays as wide as it was, or wider. */
 export function openWidth({ kind }: View, { notchWidth }: NotchPlace): number {

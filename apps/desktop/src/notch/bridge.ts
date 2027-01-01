@@ -1,7 +1,7 @@
 /** The notch in the preload: what its page, and oren's own window, can ask of the shell. */
 import { ipcRenderer } from "electron";
 
-import { NOTCH_CHANNELS, type NotchSettings, type NotchSettingsView, type NotchState, type Size, type Summons } from "./protocol.js";
+import { NOTCH_CHANNELS, type NotchSettings, type NotchSettingsView, type NotchState, type Size, type Summons, type UncommittedRepo } from "./protocol.js";
 
 export type NotchBridge = ReturnType<typeof notchBridge>;
 
@@ -34,6 +34,10 @@ export function notchBridge() {
     forget: (sessionIds: readonly string[]): void => ipcRenderer.send(NOTCH_CHANNELS.forget, sessionIds),
     /** What the thread's last turn changed. */
     commit: (sessionId: string, message: string): Promise<void> => ipcRenderer.invoke(NOTCH_CHANNELS.commit, sessionId, message),
+    /** The repositories with changes of the last days. */
+    uncommitted: (): Promise<readonly UncommittedRepo[]> => ipcRenderer.invoke(NOTCH_CHANNELS.uncommitted),
+    /** Files of one of those. */
+    commitIn: (folder: string, files: readonly string[], message: string): Promise<void> => ipcRenderer.invoke(NOTCH_CHANNELS.commitIn, folder, files, message),
     openThread: (sessionId: string, onChanges = false): void => ipcRenderer.send(NOTCH_CHANNELS.openThread, sessionId, onChanges),
     openOren: (): void => ipcRenderer.send(NOTCH_CHANNELS.openOren),
     /** Said by oren's own window: the thread it is on. */

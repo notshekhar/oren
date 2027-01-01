@@ -5,6 +5,8 @@
  */
 import type { Prompt } from "../core/prompts.js";
 
+export type { UncommittedRepo } from "../workspace/git/uncommitted.js";
+
 export const NOTCH_CHANNELS = {
   /** To the page. */
   state: "oren:notch.state",
@@ -23,6 +25,8 @@ export const NOTCH_CHANNELS = {
   quiet: "oren:notch.quiet",
   forget: "oren:notch.forget",
   commit: "oren:notch.commit",
+  uncommitted: "oren:notch.uncommitted",
+  commitIn: "oren:notch.commitIn",
   openThread: "oren:notch.openThread",
   openOren: "oren:notch.openOren",
   /** From the popup under the menu bar icon (menu.ts), which is the same page. */
@@ -90,6 +94,8 @@ export interface NotchState {
   readonly working: readonly WorkingThread[];
   /** Latest first; until the person has seen them. */
   readonly finished: readonly FinishedThread[];
+  /** How many threads the person gave something to do today. */
+  readonly today: number;
   /** Whether cards may open by themselves now. */
   readonly mayOpen: boolean;
   /** No cards until then; null when they come as usual. */

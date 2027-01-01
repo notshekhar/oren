@@ -83,7 +83,7 @@ function useShownView(view: View): View {
 const isField = (target: EventTarget): boolean => target instanceof Element && target.closest("input, textarea") !== null;
 
 /** The keyboard is the app's in front until the person clicks into a field here, or asked for one with the shortcut. */
-function useKeyboard(view: View, send: Dispatch<Action>) {
+function useKeyboard(view: View, isWriting: boolean, send: Dispatch<Action>) {
   const hasIt = useRef(false);
   const take = useCallback((on: boolean) => {
     if (hasIt.current === on) return;
@@ -91,12 +91,12 @@ function useKeyboard(view: View, send: Dispatch<Action>) {
     loopNotch()?.takeKeyboard(on);
     send({ type: "typing", on });
   }, [send]);
-  const isNew = view.kind === "new";
+  const isWanted = view.kind === "new" || isWriting;
   const isClosed = view.kind === "closed";
   useEffect(() => {
-    if (isNew) take(true);
+    if (isWanted) take(true);
     if (isClosed) take(false);
-  }, [isNew, isClosed, take]);
+  }, [isWanted, isClosed, take]);
   return (event: PointerEvent) => {
     if (isField(event.target)) take(true);
   };
@@ -124,6 +124,7 @@ function Body({ model, view, send, isOver }: { readonly model: Model; readonly v
           onPick={(sessionId) => send({ type: "pick", sessionId })}
           onOpen={open}
           onNew={() => send({ type: "summon", what: "new" })}
+          onWriting={(on) => send({ type: "writing", on })}
           onOpenOren={() => {
             loopNotch()?.openOren();
             send({ type: "close" });
@@ -151,7 +152,7 @@ export function Notch({ first }: { readonly first: NotchState }) {
   const [body, bodyHeight] = useHeight();
   const view = useMemo(() => viewOf(model), [model]);
   const shown = useShownView(view);
-  const takeKeyboard = useKeyboard(view, send);
+  const takeKeyboard = useKeyboard(view, model.isWriting, send);
   const headline = headlineOf(model.state);
   const openedAt = useOpenedAt("thread" in view ? `${view.kind} ${view.thread.id}` : view.kind);
   useNews(send, () => {

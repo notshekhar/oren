@@ -15,6 +15,8 @@ export interface Model {
   readonly summoned: Summons | null;
   readonly isHovered: boolean;
   readonly isTyping: boolean;
+  /** In the list, a reply or a commit message: it stays until that is sent or given up. */
+  readonly isWriting: boolean;
   readonly isDraggedOver: boolean;
   /** The paths of files dropped on it, for the message they go with. */
   readonly files: readonly string[];
@@ -36,6 +38,7 @@ export type Action =
   | { readonly type: "hover"; readonly on: boolean }
   /** The keyboard is the notch's. */
   | { readonly type: "typing"; readonly on: boolean }
+  | { readonly type: "writing"; readonly on: boolean }
   | { readonly type: "drag"; readonly on: boolean }
   | { readonly type: "drop"; readonly files: readonly string[]; readonly sendTo: string | null }
   | { readonly type: "copied"; readonly on: boolean }
@@ -52,6 +55,7 @@ export const firstModel = (state: NotchState): Model => ({
   summoned: null,
   isHovered: false,
   isTyping: false,
+  isWriting: false,
   isDraggedOver: false,
   files: [],
   sendTo: null,
@@ -61,7 +65,7 @@ export const firstModel = (state: NotchState): Model => ({
   passed: new Set(),
 });
 
-const closed = { summoned: null, isHovered: false, isDraggedOver: false, files: [], sendTo: null, withCopied: false, picked: null } as const;
+const closed = { summoned: null, isHovered: false, isWriting: false, isDraggedOver: false, files: [], sendTo: null, withCopied: false, picked: null } as const;
 
 export function reduce(model: Model, action: Action): Model {
   switch (action.type) {
@@ -76,6 +80,8 @@ export function reduce(model: Model, action: Action): Model {
       return { ...model, isHovered: action.on, picked: action.on || model.isTyping ? model.picked : null };
     case "typing":
       return { ...model, isTyping: action.on };
+    case "writing":
+      return { ...model, isWriting: action.on };
     case "drag":
       return { ...model, isDraggedOver: action.on };
     case "drop":
@@ -114,10 +120,11 @@ function withState(model: Model, state: NotchState): Model {
   return isAnswered ? { ...next, isHovered: false, picked: null } : next;
 }
 
-export function viewOf({ state, summoned, isHovered, isDraggedOver, picked, postponed, passed }: Model): View {
+export function viewOf({ state, summoned, isHovered, isWriting, isDraggedOver, picked, postponed, passed }: Model): View {
   const waiting = state.asking.length;
   if (isDraggedOver) return { kind: "drop" };
   if (summoned === "new") return { kind: "new" };
+  if (isWriting) return { kind: "list" };
   const asker = state.asking.find(({ id }) => id === picked);
   if (asker) return { kind: "ask", thread: asker, waiting };
   const ended = state.finished.find(({ id }) => id === picked);
@@ -134,20 +141,23 @@ export function viewOf({ state, summoned, isHovered, isDraggedOver, picked, post
 
 /** What the closed notch says, the most pressing first. */
 export interface Headline {
-  readonly tone: "asks" | "failed" | "done" | "working" | "idle";
+  readonly tone: "asks" | "failed" | "done" | "working" | "today" | "idle";
   readonly text: string;
   /** The agents it is about, each once. */
   readonly agents: readonly string[];
+  /** In the agents' place while none is at work. */
+  readonly count?: string;
 }
 
 const agentsOf = (threads: readonly { readonly agentId: string }[]): string[] => [...new Set(threads.map(({ agentId }) => agentId))];
 
-export function headlineOf({ asking, working, finished }: NotchState): Headline {
+export function headlineOf({ asking, working, finished, today }: NotchState): Headline {
   const everyone = agentsOf([...asking, ...working, ...finished]);
   if (asking.length) return { tone: "asks", text: asking.length === 1 ? "asks you" : `${asking.length} ask you`, agents: everyone };
   const failed = finished.filter(({ failed }) => failed).length;
   if (failed) return { tone: "failed", text: `${failed} stopped`, agents: everyone };
   if (working.length) return { tone: "working", text: `${working.length} working`, agents: agentsOf(working) };
   if (finished.length) return { tone: "done", text: `${finished.length} done`, agents: everyone };
+  if (today) return { tone: "today", text: "today", agents: [], count: `${today} done` };
   return { tone: "idle", text: "", agents: [] };
 }

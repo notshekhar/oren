@@ -18,7 +18,7 @@
  * than merely equivalent.
  */
 import { discoverSourceControl } from "./discovery";
-import { diffPreview as gitDiffPreview, init as gitInit, listRefs, status as gitStatus } from "./git";
+import { diffPreview as gitDiffPreview, init as gitInit, listRefs, status as gitStatus, uncommitted } from "./git";
 import { conflictStages, fileAtRevision, discardChanges, stageContent, stageFiles, unstageFiles } from "./staging";
 import {
     runStackedAction as gitRunStackedAction,
@@ -111,6 +111,7 @@ export function createHostHandlers(services: HostServices): HostTable {
         "git.discover": () => discoverSourceControl(),
         "git.refs": (p) => listRefs(p["cwd"] as string),
         "git.status": (p) => gitStatus(p["cwd"] as string),
+        "git.uncommitted": (p) => uncommitted(p["folders"] as string[], p["since"] as number),
         "git.init": (p) => gitInit(p["cwd"] as string),
         /**
          * Push instead of poll: `loop:gitChanged { cwd }` fires once per settled
