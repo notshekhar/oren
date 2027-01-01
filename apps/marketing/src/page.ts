@@ -30,16 +30,16 @@ const head = (siteUrl: string): string => html`<meta charset="utf-8">
 <meta property="og:image:alt" content="The words All your coding agents in one calm window, beside the oren logo, an o painted in blue pixels.">
 <meta name="twitter:card" content="summary_large_image">
 ${siteUrl && html`<meta property="og:url" content="${siteUrl}"><link rel="canonical" href="${siteUrl}">`}
-<link rel="icon" href="favicon.ico" sizes="32x32"><link rel="icon" type="image/svg+xml" href="mark.svg">
-<link rel="apple-touch-icon" href="icon-180.png">
-<link rel="preload" href="fonts/dm-sans.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="fonts/geist-pixel.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="page.css">
+<link rel="icon" href="/favicon.ico" sizes="32x32"><link rel="icon" type="image/svg+xml" href="/mark.svg">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="preload" href="/fonts/dm-sans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/geist-pixel.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/src/styles/page.css">
 <script>document.documentElement.classList.add("has-script")</script>`;
 
 export const page = (siteUrl: string): string => html`<!doctype html>
 <html lang="en" id="top"><head>${head(siteUrl)}</head>
 <body><a class="skip" href="#main">Skip to the page</a>${header}
 <main id="main">${hero}${limit}${reading}${splitting}${calm}${made}${machines}${rest}${agents}${questions}${install}</main>
-<script src="page.js" defer></script></body></html>
+<script type="module" src="/src/client/main.ts"></script></body></html>
 `;

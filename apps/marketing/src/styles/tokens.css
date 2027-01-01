@@ -2,13 +2,13 @@
    around the app's pictures are the app's own (`--o-*`), and agents keep their marks' colours. */
 @font-face {
   font-family: "Geist Pixel";
-  src: url("fonts/geist-pixel.woff2") format("woff2");
+  src: url("/fonts/geist-pixel.woff2") format("woff2");
   font-display: swap;
 }
 
 @font-face {
   font-family: "DM Sans";
-  src: url("fonts/dm-sans.woff2") format("woff2");
+  src: url("/fonts/dm-sans.woff2") format("woff2");
   font-weight: 100 1000;
   font-display: swap;
 }

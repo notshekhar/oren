@@ -3,13 +3,15 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "bun scripts/build.ts",
-    "serve": "bun scripts/serve.ts",
+    "dev": "vp dev",
+    "build": "vp build",
+    "preview": "vp preview",
     "capture": "bun scripts/capture/index.ts",
     "typecheck": "bun check",
     "test": "bun test src"
   },
   "devDependencies": {
-    "bun-types": "1.5.0"
+    "bun-types": "1.5.0",
+    "vite-plus": "catalog:"
   }
 }

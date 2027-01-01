@@ -1,21 +1,22 @@
 # oren's landing page
 
-A static page. Bun builds it from TypeScript and CSS; nothing else runs on it.
+A static page, built with Vite from TypeScript and CSS.
 
 ```
-bun run serve       # build, then http://127.0.0.1:47120 (PORT to change it)
+bun run dev         # http://127.0.0.1:47120 (PORT to change it), follows your edits
 bun run build       # dist/, ready for any static host
+bun run preview     # serves dist/ as it was built
 bun run capture     # takes every picture of the app again; `bun run capture limit list`: only those
 bun run typecheck
 bun run test
 ```
 
-`dist/index.html` also opens straight from disk. Build with
-`SITE_URL=https://your.domain bun run build` so link previews find `social.png`.
+`index.html` is only where Vite starts: `vite.config.ts` fills it with the document `src/page.ts` writes.
+Build with `SITE_URL=https://your.domain bun run build` so link previews find `social.png`.
 
-Vercel builds it from this folder (`vercel.json`) on every push to `main` that changes it. The page needs
-nothing installed, so none of oren is. The address for link previews is the project's own on Vercel, or
-`SITE_URL` when that is set there.
+Vercel builds it from this folder (Root Directory `apps/marketing`, the rest is in `vercel.json`) on every
+push to `main`. It installs only what this page needs, not oren's own packages. The address for link previews is the
+project's own on Vercel, or `SITE_URL` when that is set there.
 
 | Folder | What |
 | --- | --- |

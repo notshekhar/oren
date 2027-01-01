@@ -1,8 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "framework": null,
-  "installCommand": "true",
-  "buildCommand": "SITE_URL=${SITE_URL:-https://$VERCEL_PROJECT_PRODUCTION_URL} bun run build",
-  "outputDirectory": "dist",
-  "ignoreCommand": "git diff --quiet ${VERCEL_GIT_PREVIOUS_SHA:-HEAD^} HEAD -- ."
+  "framework": "vite",
+  "installCommand": "npx --yes bun@1.5.0 install --frozen-lockfile --filter @oren/marketing",
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist"
 }
