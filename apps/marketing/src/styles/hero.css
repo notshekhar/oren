@@ -1,0 +1,234 @@
+.top {
+  position: absolute;
+  z-index: 2;
+  right: 0;
+  left: 0;
+  display: flex;
+  height: 88px;
+  align-items: center;
+  gap: 36px;
+}
+
+.home {
+  display: flex;
+  align-items: center;
+  font-size: 1.5rem;
+  font-weight: 600;
+  gap: 8px;
+  letter-spacing: -0.03em;
+  text-decoration: none;
+}
+
+/* One screen pixel to one of the logo's. Small letters sit below the middle of their line, so it does too. */
+.logo {
+  width: 22px;
+  height: 22px;
+  margin-top: 5px;
+}
+
+.top nav {
+  display: flex;
+  font-size: 1rem;
+  gap: 24px;
+}
+
+.top .wide {
+  display: none;
+}
+
+.top nav a:not(:hover) {
+  text-decoration: none;
+}
+
+/* Below a laptop's width the ring and the window follow the words, and the row of agents comes last. */
+.hero {
+  --pixel: 7px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding-top: 104px;
+}
+
+.hero-text {
+  display: contents;
+}
+
+.hero-paint {
+  /* No height of its own: it starts under the words, and the window stands on it. */
+  z-index: -1;
+  order: 1;
+  height: 0;
+  align-self: center;
+  margin-top: 12px;
+}
+
+.hero h1 {
+  text-wrap: wrap;
+}
+
+.lede {
+  margin-top: 24px;
+  color: var(--ink-soft);
+  font-size: 1.2rem;
+  line-height: 1.45;
+}
+
+.get {
+  display: flex;
+  align-items: center;
+  margin-top: 28px;
+  color: var(--ink-soft);
+  font-size: 0.95rem;
+  gap: 18px;
+}
+
+.their-command {
+  margin-top: 20px;
+}
+
+/* The first is for a Mac and Linux, the second for Windows. */
+:root:not([data-system="Windows"]) .their-command :nth-child(2 of .command),
+[data-system="Windows"] .their-command :nth-child(1 of .command) {
+  display: none;
+}
+
+.agent-row {
+  z-index: 1;
+  display: grid;
+  order: 3;
+  margin-top: 40px;
+  color: var(--ink-soft);
+  font-size: 0.95rem;
+  gap: 6px;
+}
+
+.agent-row > div {
+  display: flex;
+  gap: 22px;
+}
+
+.agent-row button {
+  position: relative;
+  display: grid;
+  width: 28px;
+  height: 44px;
+  color: var(--ink);
+  font-size: 26px;
+  place-items: center;
+}
+
+.agent-row button::after {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 4px;
+  content: "";
+}
+
+.agent-row [aria-pressed="true"]::after {
+  background: var(--button);
+}
+
+/* Its name, on the line under it */
+.agent-row button span {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  color: var(--ink);
+  font-size: 14px;
+  opacity: 0;
+  white-space: nowrap;
+}
+
+.agent-row button:is(:hover, :focus-visible) span {
+  opacity: 1;
+}
+
+/* The last ones have no room to the right. */
+.agent-row button:nth-last-child(-n + 2) span {
+  right: 0;
+  left: auto;
+}
+
+.hero .shot {
+  order: 2;
+  margin-top: 236px;
+}
+
+@media (min-width: 700px) {
+  .hero {
+    --pixel: 14px;
+  }
+
+  .top .wide {
+    display: inline;
+  }
+
+  .hero h1 {
+    text-wrap: balance;
+  }
+
+  .hero .shot {
+    margin-top: 430px;
+  }
+}
+
+/* The o has the right side to itself. The window stands on its lower right, clear of the opening. */
+@media (min-width: 1200px) {
+  .hero {
+    --pixel: 18px;
+    display: grid;
+    align-items: start;
+    padding-top: 0;
+    /* The window ends lower than the words, and the next headline is as wide as both. */
+    padding-bottom: 40px;
+    grid-template-columns: 500px minmax(0, 1fr);
+  }
+
+  .hero-text {
+    display: block;
+    padding-top: 152px;
+  }
+
+  .lede {
+    max-width: 400px;
+  }
+
+  .hero-paint {
+    position: absolute;
+    top: -14px;
+    left: 428px;
+    margin: 0;
+  }
+
+  .agent-row {
+    margin-top: 32px;
+  }
+
+  /* From just right of the install command to the end of the column */
+  .hero .shot {
+    width: calc(100vw - 2 * var(--gutter) - 464px);
+    margin-top: 400px;
+    justify-self: end;
+  }
+}
+
+@media (min-width: 1400px) {
+  .hero {
+    --pixel: 22px;
+  }
+}
+
+@media (min-width: 1700px) {
+  .hero {
+    --pixel: 26px;
+  }
+
+  .hero .shot {
+    width: 1000px;
+    /* Out of the column, or it would cover the left of the o. */
+    margin-right: -136px;
+    margin-top: 560px;
+  }
+}

@@ -40,6 +40,12 @@
         "bun-types": "1.5.0",
       },
     },
+    "apps/marketing": {
+      "name": "@oren/marketing",
+      "devDependencies": {
+        "bun-types": "1.5.0",
+      },
+    },
     "apps/web": {
       "name": "@oren/web",
       "version": "0.1.0",
@@ -418,6 +424,8 @@
     "@oren/desktop": ["@oren/desktop@workspace:apps/desktop"],
 
     "@oren/genui": ["@oren/genui@workspace:packages/genui"],
+
+    "@oren/marketing": ["@oren/marketing@workspace:apps/marketing"],
 
     "@oren/packaging": ["@oren/packaging@workspace:packages/packaging"],
 

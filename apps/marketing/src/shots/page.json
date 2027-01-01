@@ -1,0 +1,98 @@
+{
+ "asked": {
+  "size": {
+   "width": 460,
+   "height": 640
+  },
+  "isWindow": false,
+  "spots": {
+   "0": {
+    "x": 52.9,
+    "y": 370.5,
+    "width": 341.4,
+    "height": 40.3
+   },
+   "1": {
+    "x": 52.9,
+    "y": 418,
+    "width": 341.4,
+    "height": 40.3
+   },
+   "2": {
+    "x": 52.9,
+    "y": 465.6,
+    "width": 341.4,
+    "height": 40.3
+   }
+  }
+ },
+ "asked-phone": {
+  "size": {
+   "width": 350,
+   "height": 640
+  },
+  "isWindow": false,
+  "spots": {
+   "0": {
+    "x": 52.9,
+    "y": 364,
+    "width": 231.4,
+    "height": 59.4
+   },
+   "1": {
+    "x": 52.9,
+    "y": 430.7,
+    "width": 231.4,
+    "height": 40.3
+   },
+   "2": {
+    "x": 52.9,
+    "y": 478.2,
+    "width": 231.4,
+    "height": 40.3
+   }
+  }
+ },
+ "picked-0": {
+  "size": {
+   "width": 460,
+   "height": 640
+  },
+  "isWindow": false
+ },
+ "picked-0-phone": {
+  "size": {
+   "width": 350,
+   "height": 640
+  },
+  "isWindow": false
+ },
+ "picked-1": {
+  "size": {
+   "width": 460,
+   "height": 640
+  },
+  "isWindow": false
+ },
+ "picked-1-phone": {
+  "size": {
+   "width": 350,
+   "height": 640
+  },
+  "isWindow": false
+ },
+ "picked-2": {
+  "size": {
+   "width": 460,
+   "height": 640
+  },
+  "isWindow": false
+ },
+ "picked-2-phone": {
+  "size": {
+   "width": 350,
+   "height": 640
+  },
+  "isWindow": false
+ }
+}

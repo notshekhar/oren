@@ -1,0 +1,38 @@
+/* A painting is as big as its pixels make it, whatever holds it. */
+.painting {
+  position: relative;
+  width: calc(var(--across) * var(--pixel));
+  height: calc(var(--down) * var(--pixel));
+  flex: none;
+  pointer-events: none;
+}
+
+.painting > * {
+  position: absolute;
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+
+/* Where it is about to be painted, the finished one must not flash first. */
+.has-script .painting svg {
+  display: none;
+}
+
+/* Two of each: going down on a narrow screen, across on a wide one. */
+.line-across {
+  display: none;
+}
+
+.line-down {
+  display: grid;
+}
+
+.line-across,
+.line-down {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  place-content: center;
+}

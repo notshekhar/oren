@@ -1,0 +1,65 @@
+{
+ "diff": {
+  "size": {
+   "width": 548,
+   "height": 560
+  },
+  "isWindow": false
+ },
+ "diff-phone": {
+  "size": {
+   "width": 350,
+   "height": 428
+  },
+  "isWindow": false
+ },
+ "database": {
+  "size": {
+   "width": 548,
+   "height": 400
+  },
+  "isWindow": false
+ },
+ "database-phone": {
+  "size": {
+   "width": 350,
+   "height": 400
+  },
+  "isWindow": false
+ },
+ "api": {
+  "size": {
+   "width": 350,
+   "height": 460
+  },
+  "isWindow": false
+ },
+ "terminal": {
+  "size": {
+   "width": 350,
+   "height": 400
+  },
+  "isWindow": false
+ },
+ "goal": {
+  "size": {
+   "width": 350,
+   "height": 240
+  },
+  "isWindow": false
+ },
+ "worktree": {
+  "size": {
+   "width": 350,
+   "height": 236
+  },
+  "isWindow": false
+ },
+ "limits": {
+  "size": {
+   "width": 350,
+   "height": 568
+  },
+  "isWindow": false
+ }
+}

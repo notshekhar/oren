@@ -1,0 +1,16 @@
+<h2>This week</h2>
+<div class="week" id="week"></div>
+<script>
+  /** The last seven days, today at the end. */
+  globalThis.showWeek = (days, today) => {
+    const cupsOn = new Map(days.map(({ day, cups }) => [day, cups]));
+    document.getElementById("week").replaceChildren(...Array.from({ length: 7 }, (_, index) => {
+      const date = new Date(); date.setDate(date.getDate() - 6 + index);
+      const day = document.createElement("div");
+      const key = keyOf(date), cups = cupsOn.get(key) ?? 0;
+      day.className = key === today ? "day today" : "day";
+      day.innerHTML = `<div class="bar" style="height:${Math.max(18, (100 * cups) / 6)}%">${cups}</div><span>${date.toLocaleDateString("en", { weekday: "short" })}</span>`;
+      return day;
+    }));
+  };
+</script>

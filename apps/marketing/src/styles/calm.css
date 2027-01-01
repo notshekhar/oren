@@ -1,0 +1,93 @@
+/* The list, and behind it one long stroke that ends as the thread you play with does */
+.calm {
+  --pixel: 10px;
+  position: relative;
+  display: grid;
+  padding-block: 110px 70px;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.calm-text p {
+  max-width: 34em;
+  margin-block: 18px 30px;
+  color: var(--ink-soft);
+  font-size: 1.12rem;
+}
+
+.calm .line-down {
+  position: relative;
+  inset: auto;
+  /* The window stands on its upper edge. */
+  margin: calc(-3 * var(--pixel)) calc(-1 * var(--gutter)) 0;
+  overflow: clip;
+  place-content: start;
+}
+
+.calm-says {
+  margin-top: calc(14px + var(--pixel));
+}
+
+.calm-says p + p {
+  margin-top: 10px;
+  color: var(--ink-soft);
+}
+
+.calm-says b {
+  font-weight: 600;
+}
+
+.calm-says button {
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
+  text-underline-offset: 0.2em;
+}
+
+.calm-says button[aria-pressed="true"] {
+  color: var(--ink);
+  text-decoration: none;
+}
+
+@media (min-width: 700px) {
+  .calm {
+    --pixel: 20px;
+  }
+}
+
+@media (min-width: 1200px) {
+  .calm {
+    --pixel: 15px;
+    padding-block: 110px 60px;
+    column-gap: 56px;
+    grid-template-columns: calc(28 * var(--pixel)) minmax(0, 1fr);
+    grid-template-rows: 232px 1fr;
+  }
+
+  .calm .shot {
+    grid-row: 1 / 3;
+    order: -1;
+  }
+
+  .calm .line-across {
+    /* The painting's 36 first pixels are for what a wide screen has beside the column. */
+    top: 332px;
+    left: calc(-36 * var(--pixel));
+    display: grid;
+    place-content: start;
+  }
+
+  .calm .line-down {
+    display: none;
+  }
+
+  .calm-says {
+    margin-top: calc(14 * var(--pixel) + 6px);
+  }
+}
+
+@media (min-width: 1400px) {
+  .calm {
+    --pixel: 18px;
+  }
+}

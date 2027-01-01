@@ -1,0 +1,12 @@
+/* Every size of paint is set by the section it is in: `--pixel`, a whole number, or the pixels blur. */
+@import "./tokens.css";
+@import "./base.css";
+@import "./controls.css";
+@import "./painting.css";
+@import "./hero.css";
+@import "./painted.css";
+@import "./gather.css";
+@import "./fork.css";
+@import "./calm.css";
+@import "./plain.css";
+@import "./shot.css";

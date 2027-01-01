@@ -1,0 +1,7 @@
+{
+  "name": "teapot",
+  "version": "1.9.2",
+  "description": "A kettle with an HTTP API",
+  "type": "module",
+  "scripts": { "test": "bun test", "build": "bun build src/server.ts --compile --outfile dist/teapot" }
+}

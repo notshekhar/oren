@@ -1,0 +1,290 @@
+{
+ "here": {
+  "size": {
+   "width": 780,
+   "height": 600
+  },
+  "isWindow": true,
+  "spots": {
+   "picker": {
+    "x": 54.8,
+    "y": 84.1,
+    "width": 180.3,
+    "height": 29.2
+   }
+  }
+ },
+ "here-phone": {
+  "size": {
+   "width": 245,
+   "height": 400
+  },
+  "isWindow": false,
+  "spots": {
+   "picker": {
+    "x": 8.8,
+    "y": 50.1,
+    "width": 231.4,
+    "height": 29.2
+   }
+  }
+ },
+ "here-open": {
+  "size": {
+   "width": 780,
+   "height": 600
+  },
+  "isWindow": true,
+  "spots": {
+   "picker": {
+    "x": 54.8,
+    "y": 84.1,
+    "width": 180.3,
+    "height": 29.2
+   },
+   "here": {
+    "x": 59.1,
+    "y": 121.1,
+    "width": 171.7,
+    "height": 25.6
+   },
+   "linux": {
+    "x": 59.1,
+    "y": 172.3,
+    "width": 171.7,
+    "height": 25.6
+   },
+   "attic": {
+    "x": 59.1,
+    "y": 146.7,
+    "width": 171.7,
+    "height": 25.6
+   }
+  }
+ },
+ "here-open-phone": {
+  "size": {
+   "width": 245,
+   "height": 400
+  },
+  "isWindow": false,
+  "spots": {
+   "picker": {
+    "x": 8.8,
+    "y": 50.1,
+    "width": 231.4,
+    "height": 29.2
+   },
+   "here": {
+    "x": 13.1,
+    "y": 87.1,
+    "width": 222.7,
+    "height": 25.6
+   },
+   "linux": {
+    "x": 13.1,
+    "y": 138.3,
+    "width": 222.7,
+    "height": 25.6
+   },
+   "attic": {
+    "x": 13.1,
+    "y": 112.7,
+    "width": 222.7,
+    "height": 25.6
+   }
+  }
+ },
+ "linux": {
+  "size": {
+   "width": 780,
+   "height": 600
+  },
+  "isWindow": true,
+  "spots": {
+   "picker": {
+    "x": 54.8,
+    "y": 84.1,
+    "width": 180.3,
+    "height": 29.2
+   }
+  }
+ },
+ "linux-phone": {
+  "size": {
+   "width": 245,
+   "height": 400
+  },
+  "isWindow": false,
+  "spots": {
+   "picker": {
+    "x": 8.8,
+    "y": 50.1,
+    "width": 231.4,
+    "height": 29.2
+   }
+  }
+ },
+ "linux-open": {
+  "size": {
+   "width": 780,
+   "height": 600
+  },
+  "isWindow": true,
+  "spots": {
+   "picker": {
+    "x": 54.8,
+    "y": 84.1,
+    "width": 180.3,
+    "height": 29.2
+   },
+   "here": {
+    "x": 59.1,
+    "y": 121.1,
+    "width": 171.7,
+    "height": 25.6
+   },
+   "linux": {
+    "x": 59.1,
+    "y": 172.3,
+    "width": 171.7,
+    "height": 25.6
+   },
+   "attic": {
+    "x": 59.1,
+    "y": 146.7,
+    "width": 171.7,
+    "height": 25.6
+   }
+  }
+ },
+ "linux-open-phone": {
+  "size": {
+   "width": 245,
+   "height": 400
+  },
+  "isWindow": false,
+  "spots": {
+   "picker": {
+    "x": 8.8,
+    "y": 50.1,
+    "width": 231.4,
+    "height": 29.2
+   },
+   "here": {
+    "x": 13.1,
+    "y": 87.1,
+    "width": 222.7,
+    "height": 25.6
+   },
+   "linux": {
+    "x": 13.1,
+    "y": 138.3,
+    "width": 222.7,
+    "height": 25.6
+   },
+   "attic": {
+    "x": 13.1,
+    "y": 112.7,
+    "width": 222.7,
+    "height": 25.6
+   }
+  }
+ },
+ "attic": {
+  "size": {
+   "width": 780,
+   "height": 600
+  },
+  "isWindow": true,
+  "spots": {
+   "picker": {
+    "x": 54.8,
+    "y": 84.1,
+    "width": 180.3,
+    "height": 29.2
+   }
+  }
+ },
+ "attic-phone": {
+  "size": {
+   "width": 245,
+   "height": 400
+  },
+  "isWindow": false,
+  "spots": {
+   "picker": {
+    "x": 8.8,
+    "y": 50.1,
+    "width": 231.4,
+    "height": 29.2
+   }
+  }
+ },
+ "attic-open": {
+  "size": {
+   "width": 780,
+   "height": 600
+  },
+  "isWindow": true,
+  "spots": {
+   "picker": {
+    "x": 54.8,
+    "y": 84.1,
+    "width": 180.3,
+    "height": 29.2
+   },
+   "here": {
+    "x": 59.1,
+    "y": 121.1,
+    "width": 171.7,
+    "height": 25.6
+   },
+   "linux": {
+    "x": 59.1,
+    "y": 172.3,
+    "width": 171.7,
+    "height": 25.6
+   },
+   "attic": {
+    "x": 59.1,
+    "y": 146.7,
+    "width": 171.7,
+    "height": 25.6
+   }
+  }
+ },
+ "attic-open-phone": {
+  "size": {
+   "width": 245,
+   "height": 400
+  },
+  "isWindow": false,
+  "spots": {
+   "picker": {
+    "x": 8.8,
+    "y": 50.1,
+    "width": 231.4,
+    "height": 29.2
+   },
+   "here": {
+    "x": 13.1,
+    "y": 87.1,
+    "width": 222.7,
+    "height": 25.6
+   },
+   "linux": {
+    "x": 13.1,
+    "y": 138.3,
+    "width": 222.7,
+    "height": 25.6
+   },
+   "attic": {
+    "x": 13.1,
+    "y": 112.7,
+    "width": 222.7,
+    "height": 25.6
+   }
+  }
+ }
+}

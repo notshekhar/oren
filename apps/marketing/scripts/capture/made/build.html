@@ -1,0 +1,29 @@
+<style>
+  .rows { display: grid; gap: 10px; margin: 0; }
+  .row { display: grid; grid-template-columns: 7.4em 1fr 3em; align-items: center; gap: 12px; }
+  .bar { height: 22px; border-radius: 5px; background: color-mix(in srgb, var(--foreground) 16%, transparent); }
+  .slow .bar { background: var(--chart-1); }
+  .time { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted-foreground); }
+  .slow .time { color: var(--foreground); font-weight: 600; }
+  form { margin-top: 24px; }
+  p { margin: 0 0 10px; font-weight: 600; }
+  .picks { display: grid; gap: 8px; }
+  button { display: flex; justify-content: space-between; gap: 12px; padding: 11px 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  button:hover { border-color: var(--chart-1); }
+  button span { white-space: nowrap; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+</style>
+<div class="rows">
+  <div class="row slow"><span>Glaze textures</span><div class="bar" style="width:100%"></div><span class="time">2:21</span></div>
+  <div class="row"><span>Type check</span><div class="bar" style="width:34%"></div><span class="time">0:48</span></div>
+  <div class="row"><span>Bundle</span><div class="bar" style="width:22%"></div><span class="time">0:31</span></div>
+  <div class="row"><span>Tests</span><div class="bar" style="width:15.6%"></div><span class="time">0:22</span></div>
+  <div class="row"><span>Upload</span><div class="bar" style="width:7.1%"></div><span class="time">0:10</span></div>
+</div>
+<form data-oren-submit>
+  <p>What should I do about it?</p>
+  <div class="picks">
+    <button name="do" value="Keep the glaze">Keep the glaze between builds <span>1:52 left</span></button>
+    <button name="do" value="Check types on the side">Check types on the side <span>3:24 left</span></button>
+    <button name="do" value="Both">Both <span>1:04 left</span></button>
+  </div>
+</form>

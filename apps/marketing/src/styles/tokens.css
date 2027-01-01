@@ -1,0 +1,69 @@
+/* The page has the logo's colours and no others: paper, its blues, ink. Behind and
+   around the app's pictures are the app's own (`--o-*`), and agents keep their marks' colours. */
+@font-face {
+  font-family: "Geist Pixel";
+  src: url("fonts/geist-pixel.woff2") format("woff2");
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "DM Sans";
+  src: url("fonts/dm-sans.woff2") format("woff2");
+  font-weight: 100 1000;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light dark;
+  --sheet: #f3f6fd;
+  --ink: #040816;
+  --ink-soft: #465069;
+  --line: rgb(4 8 22 / 16%);
+  --accent: #2f62ea;
+  --button: #2f62ea;
+
+  --o-page: #fff;
+  --o-text: #27272a;
+  --o-shadow: 0 0 0 1px rgb(4 8 22 / 10%), 0 24px 48px -20px rgb(4 8 22 / 45%);
+
+  /* Geist Pixel's own pixel is 0.038 of its size, so these are 2, 1.5 and 3 screen pixels to a pixel. */
+  --headline: 52.632px;
+  --headline-small: 39.474px;
+  --gutter: max(20px, (100vw - 1328px) / 2);
+  --mono: "SF Mono", SFMono-Regular, ui-monospace, "JetBrains Mono", Menlo, Consolas, monospace;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --sheet: #040816;
+    --ink: #f3f6fd;
+    --ink-soft: #a3aec8;
+    --line: rgb(243 246 253 / 18%);
+    --accent: #8faeff;
+
+    --o-page: #181818;
+    --o-text: #e6e6e6;
+    --o-shadow: 0 0 0 1px rgb(143 174 255 / 34%), 0 40px 80px -30px #000;
+  }
+}
+
+@media (min-width: 700px) {
+  :root {
+    --gutter: max(40px, (100vw - 1328px) / 2);
+    --headline-small: 52.632px;
+  }
+}
+
+@media (min-width: 1200px) {
+  :root {
+    --headline: 78.947px;
+  }
+}
+
+/* 1.5 falls between the pixels of a phone with three to one; 4/3 doesn't. */
+@media (max-width: 699px) and (min-resolution: 3dppx) {
+  :root {
+    --headline-small: 35.088px;
+  }
+}

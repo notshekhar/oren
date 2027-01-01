@@ -1,0 +1,212 @@
+{
+ "ask": {
+  "size": {
+   "width": 864,
+   "height": 600
+  },
+  "isWindow": true,
+  "spots": {
+   "lid": {
+    "x": 299,
+    "y": 120.9,
+    "width": 502.4,
+    "height": 25.6
+   }
+  }
+ },
+ "ask-phone": {
+  "size": {
+   "width": 350,
+   "height": 506
+  },
+  "isWindow": false,
+  "spots": {
+   "lid": {
+    "x": 17.8,
+    "y": 89.8,
+    "width": 269.6,
+    "height": 29.2
+   }
+  }
+ },
+ "ask-both": {
+  "size": {
+   "width": 864,
+   "height": 600
+  },
+  "isWindow": true,
+  "spots": {
+   "api": {
+    "x": 299,
+    "y": 146.4,
+    "width": 502.4,
+    "height": 25.6
+   }
+  }
+ },
+ "ask-both-phone": {
+  "size": {
+   "width": 350,
+   "height": 506
+  },
+  "isWindow": false,
+  "spots": {
+   "api": {
+    "x": 17.8,
+    "y": 119,
+    "width": 269.6,
+    "height": 29.2
+   }
+  }
+ },
+ "written": {
+  "size": {
+   "width": 864,
+   "height": 600
+  },
+  "isWindow": true,
+  "spots": {
+   "send": {
+    "x": 831.1,
+    "y": 567.1,
+    "width": 21.9,
+    "height": 21.9
+   }
+  }
+ },
+ "written-phone": {
+  "size": {
+   "width": 350,
+   "height": 506
+  },
+  "isWindow": false,
+  "spots": {
+   "send": {
+    "x": 317.1,
+    "y": 473.1,
+    "width": 21.9,
+    "height": 21.9
+   }
+  }
+ },
+ "sent": {
+  "size": {
+   "width": 864,
+   "height": 600
+  },
+  "isWindow": true,
+  "spots": {
+   "lid": {
+    "x": 326.8,
+    "y": 110.6,
+    "width": 152.9,
+    "height": 25.6
+   },
+   "api": {
+    "x": 326.8,
+    "y": 209.2,
+    "width": 173.7,
+    "height": 25.6
+   },
+   "started": {
+    "x": 326.8,
+    "y": 380.8,
+    "width": 245.1,
+    "height": 25.6
+   }
+  }
+ },
+ "sent-phone": {
+  "size": {
+   "width": 350,
+   "height": 506
+  },
+  "isWindow": false,
+  "spots": {
+   "lid": {
+    "x": 45.6,
+    "y": 0,
+    "width": 152.9,
+    "height": -40.1
+   },
+   "api": {
+    "x": 45.6,
+    "y": 32.9,
+    "width": 173.7,
+    "height": 25.6
+   },
+   "started": {
+    "x": 45.6,
+    "y": 266.6,
+    "width": 245.1,
+    "height": 25.6
+   }
+  }
+ },
+ "started": {
+  "size": {
+   "width": 864,
+   "height": 600
+  },
+  "isWindow": true,
+  "spots": {
+   "back": {
+    "x": 54.8,
+    "y": 243.2,
+    "width": 218.6,
+    "height": 42
+   }
+  }
+ },
+ "started-phone": {
+  "size": {
+   "width": 350,
+   "height": 506
+  },
+  "isWindow": false
+ },
+ "lid": {
+  "size": {
+   "width": 864,
+   "height": 600
+  },
+  "isWindow": true,
+  "spots": {
+   "back": {
+    "x": 54.8,
+    "y": 243.2,
+    "width": 218.6,
+    "height": 42
+   }
+  }
+ },
+ "lid-phone": {
+  "size": {
+   "width": 350,
+   "height": 506
+  },
+  "isWindow": false
+ },
+ "api": {
+  "size": {
+   "width": 864,
+   "height": 600
+  },
+  "isWindow": true,
+  "spots": {
+   "back": {
+    "x": 54.8,
+    "y": 243.2,
+    "width": 218.6,
+    "height": 42
+   }
+  }
+ },
+ "api-phone": {
+  "size": {
+   "width": 350,
+   "height": 506
+  },
+  "isWindow": false
+ }
+}

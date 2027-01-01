@@ -1,0 +1,61 @@
+/* A picture of the app, in the shape of its window */
+.shot {
+  position: relative;
+  border-radius: 12px;
+  overflow: clip;
+  background: var(--o-page);
+  box-shadow: var(--o-shadow);
+}
+
+.shot img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.lights-over {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.spot {
+  position: absolute;
+  border-radius: 8px;
+}
+
+.spot:not([aria-pressed="true"]):hover {
+  background: color-mix(in srgb, var(--o-text) 5%, transparent);
+}
+
+/* Inside, or the window's edge would cut it. */
+.spot:focus-visible {
+  outline-offset: -2px;
+}
+
+/* Each width has its own picture, and so its own places to press. */
+.spot.on-phone {
+  display: none;
+}
+
+@media (max-width: 699px) {
+  .lights-over,
+  .spot.on-wide {
+    display: none;
+  }
+
+  .spot.on-phone {
+    display: block;
+  }
+}
+
+/* What to press in the words beside a picture */
+.again {
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
+  text-underline-offset: 0.2em;
+}

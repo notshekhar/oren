@@ -167,6 +167,7 @@ under it.
 | --------------------- | ------------------------------------------------------ |
 | `apps/desktop`        | Electron main process: the agents, ACP, the database   |
 | `apps/web`            | the window's UI                                        |
+| `apps/marketing`      | the website                                            |
 | `packages/transcript` | how a thread's messages are stored and replayed        |
 | `branding`            | the icon                                               |
 

@@ -1,0 +1,16 @@
+{
+ "soak": {
+  "size": {
+   "width": 440,
+   "height": 420
+  },
+  "isWindow": false
+ },
+ "soak-phone": {
+  "size": {
+   "width": 350,
+   "height": 420
+  },
+  "isWindow": false
+ }
+}

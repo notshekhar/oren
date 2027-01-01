@@ -1,0 +1,48 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 26px 24px; color: var(--foreground); font-family: var(--font-sans); }
+  .count { display: flex; align-items: baseline; gap: 10px; }
+  .count b { font-size: 76px; font-weight: 600; line-height: 1; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
+  .count span { color: var(--muted-foreground); font-size: 16px; }
+  .cups { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin: 22px 0 14px; }
+  .cups button { height: 62px; padding: 0; border: 0; border-radius: 12px; background: var(--muted); color: color-mix(in srgb, var(--muted-foreground) 45%, transparent); cursor: pointer; transition: background .2s, color .2s; }
+  .cups button.full { background: color-mix(in srgb, var(--chart-1) 16%, transparent); color: var(--chart-1); }
+  .cups svg { width: 30px; height: 30px; }
+  p { margin: 0; color: var(--muted-foreground); font-size: 14px; }
+  h2 { margin: 34px 0 14px; font-size: 15px; font-weight: 600; }
+  .week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; height: 150px; }
+  .day { display: grid; grid-template-rows: 1fr auto; justify-items: center; gap: 8px; color: var(--muted-foreground); font-size: 12px; }
+  .bar { display: grid; width: 100%; align-self: end; align-items: start; justify-items: center; padding-top: 5px; border-radius: 8px; background: var(--muted); color: var(--foreground); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .today .bar { background: var(--chart-1); color: #fff; }
+  .today { color: var(--foreground); }
+</style>
+<div class="count"><b id="count">0</b><span>of 6 cups today</span></div>
+<div class="cups" id="cups"></div>
+<p id="says"></p>
+<!-- chart -->
+<script>
+  const GOAL = 6;
+  const SAYS = ["The kettle is waiting.", "A good start.", "Warming up.", "Halfway there.", "Two more to go.", "One more to go.", "That's plenty. Well brewed."];
+  const CUP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z" fill="currentColor" fill-opacity=".25"/><path d="M17 10h1.5a2.5 2.5 0 0 1 0 5H17M8 6V4M12.500 6V4"/></svg>';
+  const keyOf = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+  const today = keyOf(new Date());
+  const buttons = Array.from({ length: GOAL }, (_, index) => {
+    const button = document.createElement("button");
+    button.innerHTML = CUP;
+    button.ariaLabel = `${index + 1} cups`;
+    button.onclick = async () => { await oren.call("set_cups", { day: today, cups: index + 1 }); show(); };
+    document.getElementById("cups").append(button);
+    return button;
+  });
+  async function show() {
+    const days = await oren.call("days");
+    const cups = days.find(({ day }) => day === today)?.cups ?? 0;
+    document.getElementById("count").textContent = cups;
+    document.getElementById("says").textContent = SAYS[cups];
+    buttons.forEach((button, index) => button.classList.toggle("full", index < cups));
+    globalThis.showWeek?.(days, today);
+  }
+  show();
+</script>

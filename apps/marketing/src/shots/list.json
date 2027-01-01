@@ -1,0 +1,58 @@
+{
+ "working": {
+  "size": {
+   "width": 399,
+   "height": 566
+  },
+  "isWindow": false
+ },
+ "asking": {
+  "size": {
+   "width": 399,
+   "height": 566
+  },
+  "isWindow": false
+ },
+ "unseen": {
+  "size": {
+   "width": 399,
+   "height": 566
+  },
+  "isWindow": false
+ },
+ "failed": {
+  "size": {
+   "width": 399,
+   "height": 566
+  },
+  "isWindow": false
+ },
+ "working-phone": {
+  "size": {
+   "width": 349,
+   "height": 500
+  },
+  "isWindow": false
+ },
+ "asking-phone": {
+  "size": {
+   "width": 349,
+   "height": 500
+  },
+  "isWindow": false
+ },
+ "unseen-phone": {
+  "size": {
+   "width": 349,
+   "height": 500
+  },
+  "isWindow": false
+ },
+ "failed-phone": {
+  "size": {
+   "width": 349,
+   "height": 500
+  },
+  "isWindow": false
+ }
+}

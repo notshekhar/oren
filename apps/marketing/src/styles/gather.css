@@ -1,0 +1,149 @@
+/* Two strokes run into one window, and a new one comes out */
+.gather {
+  --pixel: 9px;
+  padding-top: 60px;
+}
+
+.gather-stage {
+  position: relative;
+  display: grid;
+  margin-top: 40px;
+  padding: 255px var(--gutter) 200px;
+  overflow: clip;
+  justify-items: center;
+}
+
+.gather .shot {
+  width: min(864px, 100%);
+}
+
+.gather .comes {
+  /* Under the two names */
+  top: 84px;
+  place-content: start center;
+}
+
+.gather .goes {
+  bottom: 86px;
+  place-content: end center;
+}
+
+.stroke-names {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.stroke-name {
+  position: absolute;
+  top: 0;
+  display: grid;
+  width: 150px;
+  align-content: start;
+  font-size: 15px;
+  justify-items: center;
+  line-height: 1.35;
+  pointer-events: auto;
+}
+
+.stroke-name.is-lid {
+  right: calc(50% + 6px);
+}
+
+.stroke-name.is-api {
+  left: calc(50% + 6px);
+}
+
+.stroke-name.is-started {
+  top: auto;
+  bottom: 0;
+  left: calc(50% - 90px);
+  width: 180px;
+}
+
+.stroke-name .i {
+  width: 26px;
+  height: 26px;
+  margin-bottom: 4px;
+}
+
+.stroke-name b {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.stroke-name span {
+  color: var(--ink-soft);
+}
+
+.stroke-name:hover b,
+.stroke-name[aria-pressed="true"] b {
+  color: var(--accent);
+}
+
+/* With room beside the window, the strokes go across. */
+@media (min-width: 1360px) {
+  .gather {
+    --pixel: 10px;
+  }
+
+  .gather-stage {
+    margin-top: 44px;
+    padding-block: 0 60px;
+  }
+
+  .gather .line-down {
+    display: none;
+  }
+
+  .gather .line-across {
+    display: grid;
+    inset-block: 0 60px;
+  }
+
+  /* Both end behind the window. */
+  .gather .comes {
+    right: calc(50% + 31 * var(--pixel));
+    left: auto;
+    place-content: center end;
+  }
+
+  .gather .goes {
+    left: calc(50% + 40 * var(--pixel));
+    place-content: center start;
+  }
+
+  /* On top of its own stroke */
+  .stroke-name,
+  .stroke-name.is-started {
+    width: auto;
+    column-gap: 10px;
+    grid-template-columns: auto auto;
+    justify-items: start;
+    text-align: left;
+  }
+
+  .stroke-name .i {
+    align-self: center;
+    margin: 0;
+    grid-row: span 2;
+  }
+
+  .stroke-name.is-lid {
+    top: calc(50% - 30px - 17 * var(--pixel) - 50px);
+    right: auto;
+    left: var(--gutter);
+  }
+
+  .stroke-name.is-api {
+    top: calc(50% - 30px + 9 * var(--pixel) - 50px);
+    left: var(--gutter);
+  }
+
+  .stroke-name.is-started {
+    top: calc(50% - 30px - 7 * var(--pixel) - 50px);
+    right: var(--gutter);
+    bottom: auto;
+    left: auto;
+  }
+}
