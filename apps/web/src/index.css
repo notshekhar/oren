@@ -358,83 +358,44 @@ html[data-mobile-composer-route-transition="true"]::view-transition-new(loop-mob
   }
 
   /* Fade rows themselves as they pass beneath the top chrome. A mask remains
-     visible even when the header and timeline share the same background. */
+     visible even when the header and timeline share the same background.
+     Each column is one gradient from top to bottom: layers set edge to edge
+     leave a thin line where they meet in the middle of a screen pixel. */
+  .chat-timeline-mask,
+  .settings-page-scroll-fade {
+    --top-fade: var(--topbar-scroll-fade-height, 0px);
+    --top-fade-stops:
+      transparent 0px, rgb(0 0 0 / 10%) calc(var(--top-fade) * 0.1),
+      rgb(0 0 0 / 30%) calc(var(--top-fade) * 0.24), rgb(0 0 0 / 58%) calc(var(--top-fade) * 0.42),
+      rgb(0 0 0 / 82%) calc(var(--top-fade) * 0.62), rgb(0 0 0 / 96%) calc(var(--top-fade) * 0.82),
+      black var(--top-fade);
+    /* The right-hand strip stays solid so the scrollbar is never masked. */
+    mask-image: var(--column-fade), linear-gradient(black, black);
+    mask-position: top, right;
+    mask-repeat: no-repeat;
+    mask-size:
+      100% 100%,
+      var(--app-scrollbar-width) 100%;
+  }
+
   /*
    * The chat timeline's mask, top to bottom: the header fade (only with
    * `.chat-timeline-scroll-fade`), solid rows, a fade into the composer, and
    * nothing at all behind the composer — rows end above the input the way
-   * Claude Code's do, instead of sliding underneath it. The right-hand strip
-   * stays solid so the scrollbar is never masked.
+   * Claude Code's do, instead of sliding underneath it.
    */
   .chat-timeline-mask {
-    --timeline-top-fade: 0px;
-    --timeline-bottom-fade: 2.25rem;
-    --timeline-bottom-cut: var(--timeline-bottom-inset, 0px);
-    --timeline-top-fade-image: linear-gradient(
+    --bottom-fade: 2.25rem;
+    --rows-end: calc(100% - var(--timeline-bottom-inset, 0px));
+    --column-fade: linear-gradient(
       to bottom,
-      transparent 0%,
-      rgb(0 0 0 / 10%) 10%,
-      rgb(0 0 0 / 30%) 24%,
-      rgb(0 0 0 / 58%) 42%,
-      rgb(0 0 0 / 82%) 62%,
-      rgb(0 0 0 / 96%) 82%,
-      black 100%
+      var(--top-fade-stops),
+      black calc(var(--rows-end) - var(--bottom-fade)),
+      rgb(0 0 0 / 84%) calc(var(--rows-end) - var(--bottom-fade) * 0.7),
+      rgb(0 0 0 / 52%) calc(var(--rows-end) - var(--bottom-fade) * 0.42),
+      rgb(0 0 0 / 18%) calc(var(--rows-end) - var(--bottom-fade) * 0.18),
+      transparent var(--rows-end)
     );
-    --timeline-bottom-fade-image: linear-gradient(
-      to top,
-      transparent 0%,
-      rgb(0 0 0 / 18%) 18%,
-      rgb(0 0 0 / 52%) 42%,
-      rgb(0 0 0 / 84%) 70%,
-      black 100%
-    );
-
-    -webkit-mask-image:
-      var(--timeline-top-fade-image), linear-gradient(black, black),
-      var(--timeline-bottom-fade-image), linear-gradient(black, black);
-    -webkit-mask-repeat: no-repeat;
-    -webkit-mask-position:
-      0 0,
-      0 var(--timeline-top-fade),
-      0 calc(100% - var(--timeline-bottom-cut)),
-      right;
-    -webkit-mask-size:
-      100% var(--timeline-top-fade),
-      100%
-        max(
-          0px,
-          calc(
-            100% - var(--timeline-top-fade) - var(--timeline-bottom-fade) -
-              var(--timeline-bottom-cut)
-          )
-        ),
-      100% var(--timeline-bottom-fade),
-      var(--app-scrollbar-width) 100%;
-    mask-image:
-      var(--timeline-top-fade-image), linear-gradient(black, black),
-      var(--timeline-bottom-fade-image), linear-gradient(black, black);
-    mask-repeat: no-repeat;
-    mask-position:
-      0 0,
-      0 var(--timeline-top-fade),
-      0 calc(100% - var(--timeline-bottom-cut)),
-      right;
-    mask-size:
-      100% var(--timeline-top-fade),
-      100%
-        max(
-          0px,
-          calc(
-            100% - var(--timeline-top-fade) - var(--timeline-bottom-fade) -
-              var(--timeline-bottom-cut)
-          )
-        ),
-      100% var(--timeline-bottom-fade),
-      var(--app-scrollbar-width) 100%;
-  }
-
-  .chat-timeline-mask.chat-timeline-scroll-fade {
-    --timeline-top-fade: var(--topbar-scroll-fade-height);
   }
 
   .chat-timeline-scroll-fade {
@@ -443,42 +404,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-new(loop-mob
 
   .settings-page-scroll-fade {
     --topbar-scroll-fade-height: 2.5rem;
-    -webkit-mask-image:
-      linear-gradient(
-        to bottom,
-        transparent 0%,
-        rgb(0 0 0 / 10%) 10%,
-        rgb(0 0 0 / 30%) 24%,
-        rgb(0 0 0 / 58%) 42%,
-        rgb(0 0 0 / 82%) 62%,
-        rgb(0 0 0 / 96%) 82%,
-        black 100%
-      ),
-      linear-gradient(black, black), linear-gradient(black, black);
-    -webkit-mask-position: top, bottom, right;
-    -webkit-mask-repeat: no-repeat;
-    -webkit-mask-size:
-      100% var(--topbar-scroll-fade-height),
-      100% calc(100% - var(--topbar-scroll-fade-height)),
-      var(--app-scrollbar-width) 100%;
-    mask-image:
-      linear-gradient(
-        to bottom,
-        transparent 0%,
-        rgb(0 0 0 / 10%) 10%,
-        rgb(0 0 0 / 30%) 24%,
-        rgb(0 0 0 / 58%) 42%,
-        rgb(0 0 0 / 82%) 62%,
-        rgb(0 0 0 / 96%) 82%,
-        black 100%
-      ),
-      linear-gradient(black, black), linear-gradient(black, black);
-    mask-position: top, bottom, right;
-    mask-repeat: no-repeat;
-    mask-size:
-      100% var(--topbar-scroll-fade-height),
-      100% calc(100% - var(--topbar-scroll-fade-height)),
-      var(--app-scrollbar-width) 100%;
+    --column-fade: linear-gradient(to bottom, var(--top-fade-stops));
   }
 
   @keyframes settings-search-target-pulse {
