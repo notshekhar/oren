@@ -34,3 +34,8 @@ export function agentOptionOf(
   // nothing already means — so it is not worth naming on the wire.
   return trimmed === "" || trimmed === "default" ? undefined : trimmed;
 }
+
+/** An agent's level name for the picker: "Xhigh" reads as "Extra high". */
+export function levelLabel(level: { readonly id: string; readonly name: string }): string {
+  return level.id.toLowerCase() === "xhigh" ? "Extra high" : level.name;
+}

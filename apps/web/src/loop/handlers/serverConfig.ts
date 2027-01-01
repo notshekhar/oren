@@ -23,6 +23,7 @@ import {
 } from "../providers/presentation.ts";
 import { detectEditors } from "./editors.ts";
 import { toInstanceId } from "./ids.ts";
+import { levelLabel } from "./pickedOptions.ts";
 import { providerSkillsOf, type ProviderSkill, type SkillsView } from "../skills.ts";
 import { defaultLoopHost, type LoopHost } from "../transport.ts";
 
@@ -226,11 +227,6 @@ function slashCommandsOf(commands: readonly AgentCommand[] | undefined): readonl
  * non-reasoning model answers "current model does not support thinking"
  * (model-handlers.ts) rather than offering levels that would be ignored.
  */
-/** An agent's level name for the picker: "Xhigh" reads as "Extra high". */
-function levelLabel(level: { readonly id: string; readonly name: string }): string {
-  return level.id.toLowerCase() === "xhigh" ? "Extra high" : level.name;
-}
-
 export function effortDescriptors(model: LoopCatalogModel, current: string): readonly unknown[] {
   if (model.reasoning !== true) return [];
   // The agent's own levels, under its own names — Claude's Default…Max,

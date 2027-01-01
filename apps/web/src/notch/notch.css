@@ -429,8 +429,7 @@ body {
   color: var(--red);
 }
 
-.with,
-.choices {
+.with {
   display: flex;
   flex-wrap: wrap;
   gap: 5px;
@@ -466,6 +465,149 @@ body {
 .choice[aria-checked="true"] {
   background: #1d3470;
   color: #f2f4f8;
+}
+
+.pickers {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.pills {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.pills > i {
+  flex: 1;
+}
+.pill-button {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 170px;
+  padding: 5px 8px 5px 9px;
+  border-radius: 8px;
+  background: var(--raised);
+  font-size: 12.5px;
+  white-space: nowrap;
+  transition: background 0.12s;
+}
+/* In the narrow popup under the menu bar icon it gives way first: the model matters more. */
+.pill-button[aria-label="Project"] {
+  flex-shrink: 1;
+}
+.pill-button:hover,
+.pill-button[aria-expanded="true"] {
+  background: #2a303b;
+}
+.pill-button > span:not(.mark) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pills svg,
+.panel svg {
+  flex: none;
+  width: 13px;
+  height: 13px;
+}
+.pill-button .lucide-chevron-down {
+  color: var(--muted);
+  transition: rotate 0.15s;
+}
+.pill-button[aria-expanded="true"] .lucide-chevron-down {
+  rotate: 180deg;
+}
+.panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  padding: 6px;
+  border-radius: 12px;
+  background: #14181f;
+  box-shadow: inset 0 0 0 1px #262c38;
+}
+.panel .empty {
+  padding: 6px 8px;
+}
+.search {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 8px;
+  color: var(--muted);
+}
+.search input {
+  flex: 1;
+  min-width: 0;
+  color: #f2f4f8;
+  outline: 0 !important;
+}
+.search input::placeholder {
+  color: #737b8b;
+}
+.agents {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+.agents button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 7px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.agents button:hover,
+.agents [aria-selected="true"] {
+  color: #f2f4f8;
+}
+.agents [aria-selected="true"] {
+  background: #262c38;
+}
+.options {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  max-height: 174px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #333b4a transparent;
+}
+.option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: 7px;
+  text-align: left;
+}
+.option:hover,
+.option:focus-visible {
+  background: #222834;
+  outline: 0 !important;
+}
+.option > span:not(.mark) {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* The end of a path says more than its start. */
+.option small {
+  max-width: 55%;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 11.5px;
+  direction: rtl;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.option .lucide-check {
+  color: #8faeff;
 }
 
 .targets {

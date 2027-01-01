@@ -1,27 +1,35 @@
 /** A message from any app: a new job for an agent, or one for a thread that is there already, with files and what was copied. */
-import { ClipboardIcon, FileIcon, FolderIcon } from "lucide-react";
-import { type ReactNode, useEffect, useState } from "react";
+import { ClipboardIcon, FileIcon } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 
 import { baseName } from "../lib/filePaths";
 import { loopNotch, type NotchThread } from "./bridge";
-import { messageOf, type Places, readPlaces, reply, startJob } from "./jobs";
-import { AgentMark, Button, CardHead, MessageField, Trouble, useAct } from "./parts";
+import { JobPickers } from "./JobPickers";
+import { choicesFor, messageOf, type Places, type Project, readModels, readPlaces, reply, startJob } from "./jobs";
+import type { Choices, Model } from "./modelChoice";
+import { Button, CardHead, MessageField, Trouble, useAct } from "./parts";
 
-const MOST_AGENTS = 5;
 /** More than one line has room for, which ends in dots. */
 const COPIED_SHOWN = 120;
 
-function Choice({ isPicked, onPick, children }: { readonly isPicked: boolean; readonly onPick: () => void; readonly children: ReactNode }) {
-  return <button type="button" role="radio" aria-checked={isPicked} className="choice" onClick={onPick}>{children}</button>;
+interface Read {
+  readonly places: Places | null;
+  readonly models: readonly Model[] | null;
+  readonly trouble: string | null;
 }
 
-function usePlaces(): { readonly places: Places | null; readonly trouble: string | null } {
+/** `isWanted`: a message for a thread that is there already goes where that one is. */
+function useRead(isWanted: boolean): Read {
   const [places, setPlaces] = useState<Places | null>(null);
+  const [models, setModels] = useState<readonly Model[] | null>(null);
   const [trouble, setTrouble] = useState<string | null>(null);
   useEffect(() => {
-    void readPlaces().then(setPlaces, (cause: unknown) => setTrouble(cause instanceof Error ? cause.message : String(cause)));
-  }, []);
-  return { places, trouble };
+    if (!isWanted) return;
+    const fail = (cause: unknown) => setTrouble(cause instanceof Error ? cause.message : String(cause));
+    void readPlaces().then(setPlaces, fail);
+    void readModels().then(setModels, fail);
+  }, [isWanted]);
+  return { places, models, trouble };
 }
 
 function useCopied(): string {
@@ -43,43 +51,42 @@ export interface NewJobProps {
 }
 
 export function NewJob({ thread, files, withCopied, onCopied, onClose }: NewJobProps) {
-  const { places, trouble } = usePlaces();
+  const { places, models, trouble } = useRead(thread === null);
   const copied = useCopied();
-  const [cwd, setCwd] = useState<string | null>(null);
-  const [agentId, setAgentId] = useState<string | null>(null);
+  const own = useRef<HTMLElement>(null);
+  const [pickedProject, setProject] = useState<Project | null>(null);
+  const [pickedChoices, setChoices] = useState<Choices | null>(null);
   const { isBusy, error, act } = useAct();
-  const project = places?.projects.find((one) => one.cwd === cwd) ?? places?.projects[0];
-  const agent = places?.agents.find(({ id }) => id === agentId) ?? places?.agents[0];
-  const isReady = thread !== null || (places !== null && project !== undefined && agent !== undefined);
+  const project = pickedProject ?? places?.projects[0];
+  const firstAgent = places?.agents[0];
+  const choices = pickedChoices ?? (places && firstAgent ? choicesFor(places, firstAgent.id) : null);
+  const isReady = thread !== null || (project !== undefined && choices !== null);
   const send = async (words: string) => {
     const message = messageOf(words, files, withCopied ? copied : null);
-    const sent = await act(() => (thread ? reply(thread.id, message) : startJob(places!, project!, agent!.id, message)));
+    const sent = await act(() => (thread ? reply(thread.id, message) : startJob(project!, choices!, message)));
     if (sent) onClose();
   };
+  const close = <Button tone="quiet" onClick={onClose}>Close</Button>;
   return (
-    <section className="card">
+    <section className="card" ref={own}>
       {thread ? <CardHead thread={thread}>Send to this thread</CardHead> : null}
       <MessageField label={thread ? "What should it do with this?" : "What should be done?"} isBusy={isBusy || !isReady} startsFocused onSend={(words) => void send(words)} />
       <div className="with">
         {files.map((path) => <span key={path} className="chip"><FileIcon />{baseName(path)}</span>)}
         {copied ? <button type="button" role="checkbox" aria-checked={withCopied} className="choice" onClick={() => onCopied(!withCopied)}><ClipboardIcon /><span>{withCopied ? "With" : "Add"} what you copied: {copied.replace(/\s+/g, " ").slice(0, COPIED_SHOWN)}</span></button> : null}
       </div>
-      {thread || !places ? null : (
-        <>
-          <div className="choices" role="radiogroup" aria-label="Agent">
-            {places.agents.slice(0, MOST_AGENTS).map(({ id, name }) => <Choice key={id} isPicked={id === agent?.id} onPick={() => setAgentId(id)}><AgentMark agentId={id} />{name}</Choice>)}
-          </div>
-          <div className="choices" role="radiogroup" aria-label="Project">
-            {places.projects.map((one) => <Choice key={one.cwd} isPicked={one === project} onPick={() => setCwd(one.cwd)}><FolderIcon />{one.name}</Choice>)}
-          </div>
-          {project ? null : <p className="empty">Open a project in oren first.</p>}
-        </>
-      )}
       <Trouble>{error ?? trouble}</Trouble>
-      <footer>
-        <i />
-        <Button tone="quiet" onClick={onClose}>Close</Button>
-      </footer>
+      {places && !project ? <p className="empty">Open a project in oren first.</p> : null}
+      {thread || !places ? (
+        <footer>
+          <i />
+          {close}
+        </footer>
+      ) : (
+        <JobPickers places={places} models={models} choices={choices} project={project} onChoices={setChoices} onProject={setProject} onClosed={() => own.current?.querySelector("textarea")?.focus()}>
+          {close}
+        </JobPickers>
+      )}
     </section>
   );
 }

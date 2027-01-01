@@ -4,11 +4,7 @@ import { baseName } from "../lib/filePaths";
 import { agentOptionOf, thinkingLevelOf } from "../loop/handlers/pickedOptions";
 import type { Prompt, PromptAnswer } from "../loop/prompts";
 import { call, type FinishedThread } from "./bridge";
-
-interface Choices {
-  readonly model: string;
-  readonly options: readonly { readonly id: string; readonly value: string | boolean }[];
-}
+import { agentOf, type CatalogRow, type Choices, type Model, modelsFrom } from "./modelChoice";
 
 /** A `session.list` row, as much of it as this reads. */
 interface ThreadRow {
@@ -40,10 +36,8 @@ export interface Places {
 
 /** Enough to find the projects somebody works on at the moment. */
 const THREADS_READ = 60;
-const MOST_PROJECTS = 6;
+const MOST_PROJECTS = 12;
 const CANNOT_WORK: ReadonlySet<string> = new Set(["signed-out", "error", "off"]);
-
-const agentOf = (model: string): string => model.split("/", 1)[0] ?? model;
 
 export async function readPlaces(): Promise<Places> {
   const [threads, rows] = await Promise.all([
@@ -66,12 +60,18 @@ export async function readPlaces(): Promise<Places> {
   };
 }
 
+/** Apart from the places: an agent that never ran has to be asked, which can take seconds. */
+export async function readModels(): Promise<readonly Model[]> {
+  return modelsFrom(await call<readonly CatalogRow[]>("catalog.list"));
+}
+
 /** The agents that can take over from this one, those in use first. */
 export function othersThan(places: Places, agentId: string): readonly Agent[] {
   return places.agents.filter(({ id }) => id !== agentId);
 }
 
-const choicesFor = ({ choices }: Places, agentId: string): Choices => choices.get(agentId) ?? { model: `${agentId}/default`, options: [] };
+/** What the agent was last used with. */
+export const choicesFor = ({ choices }: Places, agentId: string): Choices => choices.get(agentId) ?? { model: `${agentId}/default`, options: [] };
 
 /** Sends with these choices, and leaves them on the thread for its next message. */
 async function sendWith(sessionId: string, input: string, { model, options }: Choices): Promise<void> {
@@ -87,8 +87,7 @@ async function sendWith(sessionId: string, input: string, { model, options }: Ch
   });
 }
 
-export async function startJob(places: Places, project: Project, agentId: string, input: string): Promise<void> {
-  const choices = choicesFor(places, agentId);
+export async function startJob(project: Project, choices: Choices, input: string): Promise<void> {
   const { sessionId } = await call<{ sessionId: string }>("session.create", { model: choices.model, cwd: project.cwd });
   await sendWith(sessionId, input, choices);
 }
