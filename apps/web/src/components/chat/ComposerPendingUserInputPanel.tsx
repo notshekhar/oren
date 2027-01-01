@@ -1,5 +1,6 @@
 import { type ApprovalRequestId } from "@loop/contracts";
-import { memo, useEffect, useEffectEvent, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
+import { useEffectEvent } from "~/hooks/useEffectEvent";
 import { type PendingUserInput } from "../../session-logic";
 import {
   derivePendingUserInputProgress,

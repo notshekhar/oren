@@ -5,7 +5,8 @@
  */
 import { PAGE_ESCAPE_MESSAGE, PAGE_LINK_MESSAGE, PAGE_SUBMIT_MESSAGE, PAGE_THEME_MESSAGE, pageThemeHash, readPageMessage } from "@oren/genui/page";
 import type { UiSubmission } from "@oren/genui/submission";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useEffectEvent } from "~/hooks/useEffectEvent";
 
 import { heightFollower, keepPageHeight, lastPageHeight } from "./pageHeight";
 import { isPersonUsing } from "./pageSubmit";

@@ -9,6 +9,7 @@ import {
 import { useComposerDrops } from "../composerDrops";
 import { pickFiles } from "../composerFiles";
 import { type DroppedContent, fetchDroppedImage } from "../droppedContent";
+import { type InsertionSpot, useInsertionSpot } from "./insertionSpot";
 import { pathsForAgent, reportFileProblem, whileShowing } from "./pathsForAgent";
 import type { ChatComposerProps } from "./types";
 import type { ComposerImages } from "./useComposerImages";
@@ -28,18 +29,10 @@ export function useComposerFileInsert({
   images: ComposerImages;
   attachFromPickerRef: RefObject<() => void>;
 }) {
-  const { environmentId, promptRef } = props;
-  const { applyPromptReplacement, insertComposerTextAtEnd, readComposerSnapshot } = editing;
+  const { composerDraftTarget, environmentId, promptRef } = props;
+  const { insertComposerTextAtEnd } = editing;
   const machine = useMachine(environmentId);
-
-  /** Set apart from the words around it, at the cursor. */
-  const insertText = (inserted: string) => {
-    const at = Math.min(readComposerSnapshot().expandedCursor, promptRef.current.length);
-    const before = promptRef.current.slice(0, at);
-    const after = promptRef.current.slice(at);
-    const text = `${before.length > 0 && !/\s$/.test(before) ? " " : ""}${inserted}${/^\s/.test(after) ? "" : " "}`;
-    applyPromptReplacement(at, at, text);
-  };
+  const markSpot = useInsertionSpot(composerDraftTarget, promptRef, editing);
 
   /**
    * Files into the message, Delta's way: an image the model can read becomes
@@ -48,14 +41,14 @@ export function useComposerFileInsert({
    * files copied in Finder / Explorer — for those the clipboard's `File`s are
    * often just icons, so an image is only taken when its real file came too.
    */
-  const insertFiles = async (files: File[], copiedPaths: readonly string[]) => {
+  const insertFiles = async (spot: InsertionSpot, files: File[], copiedPaths: readonly string[]) => {
     const { images, paths, unreachable } = sortFiles(files, copiedPaths, attachmentSupport);
     for (const file of unreachable) {
       reportFileProblem(`Couldn't add ${file.name || "this file"}`, "It isn't saved on this computer, so there is no path to give the agent.");
     }
-    if (images.length > 0) await addComposerImages(images);
+    if (images.length > 0) await addComposerImages(images, spot);
     const readable = await pathsForAgent(paths, machine);
-    if (readable && readable.length > 0) insertText(pathsAsText(readable));
+    if (readable && readable.length > 0) spot.insertApart(pathsAsText(readable));
   };
 
   const onComposerPaste = (event: ClipboardEvent<HTMLElement>) => {
@@ -67,11 +60,12 @@ export function useComposerFileInsert({
     const text = data.getData("text/plain");
     if (text.trim() !== "" && data.types.includes("text/html")) return;
     event.preventDefault();
-    void clipboardFilePaths().then((copiedPaths) => insertFiles(files, copiedPaths));
+    const spot = markSpot();
+    void clipboardFilePaths().then((copiedPaths) => insertFiles(spot, files, copiedPaths));
   };
 
   // Dropped and picked files go in at the input's cursor, as pasted ones do.
-  const insertChosenFiles = (files: File[]) => void insertFiles(files, []);
+  const insertChosenFiles = (files: File[]) => void insertFiles(markSpot(), files, []);
 
   const insertMention = (mention: string) => {
     if (mention === "") return;
@@ -80,11 +74,12 @@ export function useComposerFileInsert({
   };
 
   const insertContent = async ({ imageUrl, text }: DroppedContent) => {
+    const spot = markSpot();
     const image = imageUrl
       ? await whileShowing("Getting the image…", () => fetchDroppedImage(imageUrl, attachmentSupport))
       : null;
-    if (image) await addComposerImages([image]);
-    else if (text) insertText(text);
+    if (image) await addComposerImages([image], spot);
+    else if (text) spot.insertApart(text);
     else reportFileProblem("Couldn't add this", "There was no image or text in it that oren can use.");
   };
 

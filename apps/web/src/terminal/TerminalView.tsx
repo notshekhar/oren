@@ -2,7 +2,8 @@ import { scopedThreadKey } from "@loop/runtime/environment";
 import type { ResolvedKeybindingsConfig, ScopedThreadRef } from "@loop/contracts";
 import { isAtomCommandInterrupted, squashAtomCommandFailure } from "@loop/runtime/state/runtime";
 import { MessageSquarePlus } from "lucide-react";
-import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffectEvent } from "~/hooks/useEffectEvent";
 
 import { writeTextToClipboard } from "~/hooks/useCopyToClipboard";
 import { resolveShortcutCommand } from "~/keybindings";

@@ -119,7 +119,7 @@ function useComposerParts(props: ChatComposerProps): ComposerParts {
     ...overlays,
   });
 
-  const images = useComposerImages({ props, draft, model, editing, pendingImageCompressionsRef });
+  const images = useComposerImages({ props, draft, model, pendingImageCompressionsRef });
   const onComposerPaste = useComposerFileInsert({
     props,
     attachmentSupport: model.attachmentSupport,

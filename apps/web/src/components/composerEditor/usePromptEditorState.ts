@@ -58,7 +58,9 @@ export function usePromptEditorState({
   snapshotRef.current ??= snapshotAt(value, cursor);
   const isApplyingControlledUpdateRef = useRef(false);
 
-  useEffect(() => {
+  // Before another thread's text is written into the editor below: what the
+  // editor says from then on is that thread's.
+  useLayoutEffect(() => {
     onChangeRef.current = onChange;
   }, [onChange]);
 

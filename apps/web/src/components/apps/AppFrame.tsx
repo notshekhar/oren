@@ -5,7 +5,8 @@
  */
 import { APP_DATA_MESSAGE, APP_DRAWN_MESSAGE } from "@oren/genui/app";
 import { PAGE_LINK_MESSAGE, PAGE_THEME_MESSAGE, pageThemeHash, readPageMessage } from "@oren/genui/page";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useEffectEvent } from "~/hooks/useEffectEvent";
 
 import { useAppDataChange } from "../../loop/miniApps";
 import { isPersonUsing } from "../loop/page/pageSubmit";

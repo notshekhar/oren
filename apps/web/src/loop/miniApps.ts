@@ -4,7 +4,8 @@
  * of one, `app-data` when its data changed, `app-deleted`.
  */
 import { APP_OPENING, appPageUrl, type AppDataChange, type AppLogLine, type AppVersion, type MiniApp } from "@oren/genui/app";
-import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffectEvent } from "~/hooks/useEffectEvent";
 
 import { localImageUrl } from "../lib/localImage";
 import { hostOfEnvironment } from "./machineHost";

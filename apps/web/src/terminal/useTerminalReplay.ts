@@ -1,5 +1,6 @@
 import type { TerminalBufferState } from "@loop/runtime/state/terminal";
-import { useEffect, useEffectEvent, useRef } from "react";
+import { useEffect, useRef } from "react";
+import { useEffectEvent } from "~/hooks/useEffectEvent";
 
 import { shouldHandleTerminalExit, terminalPaint } from "./replay";
 import type { TerminalSurface } from "./xterm/surface";

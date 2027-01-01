@@ -1,7 +1,8 @@
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
 import { type ServerProviderSkill } from "@loop/contracts";
 import { $getRoot, $getSelection, $isRangeSelection, HISTORY_MERGE_TAG } from "lexical";
-import { useEffect, useEffectEvent, useRef } from "react";
+import { useEffect, useRef } from "react";
+import { useEffectEvent } from "~/hooks/useEffectEvent";
 
 import { selectionTouchesMentionBoundary } from "~/composer-editor-mentions";
 import { collapseExpandedComposerCursor } from "~/composer-logic";

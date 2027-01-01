@@ -6,7 +6,8 @@
  * accepts any drop on itself and then throws it away, so a listener that waits
  * for the bubble never gets a drop aimed at the input.
  */
-import { useEffect, useEffectEvent } from "react";
+import { useEffect } from "react";
+import { useEffectEvent } from "~/hooks/useEffectEvent";
 import { COMPOSER_MENTION_DRAG_TYPE, dataTransferHasComposerMention } from "./composerMentionDrag";
 import { carriesContent, type DroppedContent, readDroppedContent } from "./droppedContent";
 

@@ -1,6 +1,7 @@
 /** A page over the whole window, as wide as it likes to be. */
 import { XIcon } from "lucide-react";
-import { useEffect, useEffectEvent } from "react";
+import { useEffect } from "react";
+import { useEffectEvent } from "~/hooks/useEffectEvent";
 import { createPortal } from "react-dom";
 
 import { Button } from "../../ui/button";

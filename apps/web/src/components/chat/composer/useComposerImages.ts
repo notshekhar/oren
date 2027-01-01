@@ -4,39 +4,34 @@ import { inlineImageToken } from "@loop/shared/composerInlineTokens";
 import { toastManager } from "../../ui/toast";
 import { acceptAttachments, prepareAttachments } from "./prepareAttachments";
 import { expandDraftImage } from "./expandDraftImage";
+import type { InsertionSpot } from "./insertionSpot";
 import type { ChatComposerProps } from "./types";
 import type { ComposerDraft } from "./useComposerDraft";
 import type { ComposerModel } from "./useComposerModel";
-import type { ComposerPromptEditing } from "./useComposerPromptEditing";
 
 /** The images on the message: taking new ones in, and the chips that stand for them. */
 export function useComposerImages({
   props,
   draft,
   model,
-  editing,
   pendingImageCompressionsRef,
 }: {
   props: ChatComposerProps;
   draft: ComposerDraft;
   model: ComposerModel;
-  editing: ComposerPromptEditing;
   pendingImageCompressionsRef: RefObject<Map<ThreadId, number>>;
 }) {
   const { activePendingProgress, activeThreadId, composerImagesRef } = props;
-  const { onExpandImage, pendingUserInputs, promptRef, setThreadError } = props;
+  const { onExpandImage, pendingUserInputs, setThreadError } = props;
   const { addComposerImage, addComposerImagesToDraft, inlinedImageIds, removeComposerImage } =
     draft;
   const { attachmentSupport, selectedModel } = model;
-  const { applyPromptReplacement, readComposerSnapshot } = editing;
   /** Images this composer placed inline, so a chip deleted from the prompt drops its image. */
   const inlineImageIdsRef = useRef<Set<string>>(new Set());
 
-  const addComposerImages = async (files: File[]) => {
+  /** Images go inline in the prompt, as in Delta, at the spot they were added to. */
+  const addComposerImages = async (files: File[], spot: InsertionSpot) => {
     if (!activeThreadId || files.length === 0) return;
-    // Images go where the cursor is, inline in the prompt, as in Delta. Read
-    // now: compressing takes a moment, and the paste happened here.
-    const insertAt = readComposerSnapshot().expandedCursor;
     if (pendingUserInputs.length > 0) {
       toastManager.add({
         type: "error",
@@ -70,10 +65,9 @@ export function useComposerImages({
         addComposerImagesToDraft(attachments);
       }
       const inline = attachments.filter((image) => image.type === "image");
-      if (inline.length > 0 && threadId === activeThreadId && !activePendingProgress) {
+      if (inline.length > 0 && !activePendingProgress) {
         for (const image of inline) inlineImageIdsRef.current.add(image.id);
-        const at = Math.min(insertAt, promptRef.current.length);
-        applyPromptReplacement(at, at, inline.map((image) => inlineImageToken(image.id)).join(""));
+        spot.insert(inline.map((image) => inlineImageToken(image.id)).join(""));
       }
       // Only failures are reported here. Success must not pass `null`: by
       // now other work (a failed send, an overlapping paste) may have set a

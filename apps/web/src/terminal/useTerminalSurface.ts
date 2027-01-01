@@ -1,4 +1,5 @@
-import { type RefObject, useEffect, useEffectEvent, useState } from "react";
+import { type RefObject, useEffect, useState } from "react";
+import { useEffectEvent } from "~/hooks/useEffectEvent";
 
 import { terminalThemeFromApp } from "./theme";
 import { TerminalSurface } from "./xterm/surface";

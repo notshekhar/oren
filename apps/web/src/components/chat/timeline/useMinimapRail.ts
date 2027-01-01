@@ -1,4 +1,5 @@
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useEffectEvent } from "~/hooks/useEffectEvent";
 import { forwardWheelToTimeline, wheelPixels } from "../timelineWheel";
 import {
   clamp,
