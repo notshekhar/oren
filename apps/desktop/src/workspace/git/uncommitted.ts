@@ -1,7 +1,7 @@
 /** The repositories somebody left changes in lately: a project itself, or those in a folder that only holds some. */
 import { lstat, readdir, realpath } from "node:fs/promises";
 import { homedir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 
 import { parsePorcelainV2 } from "../porcelain";
 import { readGit } from "./run";
@@ -25,7 +25,8 @@ const changedAt = (path: string): Promise<number | null> =>
 
 async function reposIn(folder: string): Promise<string[]> {
     const own = (await readGit(folder, ["rev-parse", "--show-toplevel"]))?.trim();
-    if (own) return [own];
+    // git writes it with / on Windows too, where the same folder is known with \.
+    if (own) return [resolve(own)];
     // macOS asks the person before an app may look into the folders in there.
     if (folder === homedir()) return [];
     const entries = await readdir(folder, { withFileTypes: true });
