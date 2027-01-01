@@ -429,6 +429,12 @@ contextBridge.exposeInMainWorld("loop", {
       focusListeners.add(listener);
       return () => focusListeners.delete(listener);
     },
+    /** The mouse was pressed outside oren, where a drag into it would start (pressesElsewhere.ts). */
+    onPressElsewhere(listener: () => void): () => void {
+      const handler = () => listener();
+      ipcRenderer.on("loop:window.pressElsewhere", handler);
+      return () => ipcRenderer.off("loop:window.pressElsewhere", handler);
+    },
     /** The page zoom (⌘+ / ⌘−). The traffic lights don't zoom, so the title
         bar sizes itself against this to stay level with them. */
     zoomFactor(): number {

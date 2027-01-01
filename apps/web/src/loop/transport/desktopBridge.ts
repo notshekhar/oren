@@ -16,6 +16,7 @@ export interface LoopWindowBridge {
   /** Whether the window is in front. Optional: older shells lack it. */
   isFocused?(): Promise<boolean>;
   onFocusChange?(listener: (focused: boolean) => void): () => void;
+  onPressElsewhere?(listener: () => void): () => void;
   /** The page zoom factor; 1 at 100%. Optional: older shells lack it. */
   zoomFactor?(): number;
   /** Zoom everything but the canvas (Settings → Interface size). */

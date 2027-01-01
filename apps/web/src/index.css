@@ -1370,16 +1370,28 @@ html[data-file-drag] :not([data-preview-viewport], [data-preview-viewport] *) {
   pointer-events: none !important;
 }
 
-/* Letting go now adds to the message (composerDrops.ts). */
-html[data-composer-drop] [data-chat-column]::after {
-  content: "";
+/* Letting go now adds to the message (composerDrops.ts): the chat goes out of focus behind the words. */
+html[data-composer-drop] [data-chat-body]::after {
+  content: "Drop to add to your message";
   position: absolute;
-  inset: 6px;
+  inset: 0;
   z-index: 50;
-  border: 1.5px dashed color-mix(in oklab, var(--color-primary) 65%, transparent);
-  border-radius: 10px;
-  background: color-mix(in oklab, var(--color-primary) 6%, transparent);
+  display: grid;
+  place-items: center;
+  background: color-mix(in oklab, var(--color-background) 78%, transparent);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  color: var(--color-foreground);
+  font-size: 15px;
+  font-weight: 500;
   pointer-events: none;
+  animation: composer-drop-in 140ms ease-out;
+}
+
+@keyframes composer-drop-in {
+  from {
+    opacity: 0;
+  }
 }
 
 /* Scrollbar styling */

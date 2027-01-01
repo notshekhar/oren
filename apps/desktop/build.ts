@@ -40,9 +40,12 @@ const EXTERNAL = ["electron", "original-fs", "node-pty"];
 /** src/window/systemNotification.ts loads it. */
 const NOTIFY_ADDON: NodeAddon = { name: "notify", folder: join(here, "native"), frameworks: ["Foundation", "UserNotifications"] };
 
-/** What a pet sees and hears of the desktop, and macOS notifications. pet-engine has none for Linux. */
+/** src/window/pressesElsewhere.ts loads it. */
+const PRESSES_ADDON: NodeAddon = { name: "presses", folder: join(here, "native"), frameworks: ["AppKit"] };
+
+/** What a pet sees and hears of the desktop, macOS notifications, and presses outside oren. pet-engine has none for Linux. */
 const NODE_ADDONS: Partial<Record<NodeJS.Platform, readonly NodeAddon[]>> = {
-  darwin: [NOTIFY_ADDON, ...petAddons()],
+  darwin: [NOTIFY_ADDON, PRESSES_ADDON, ...petAddons()],
   win32: petAddons(),
 };
 

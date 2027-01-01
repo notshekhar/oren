@@ -63,6 +63,7 @@ import { handleAppScheme } from "./window/appProtocol.js";
 import { handleImageScheme } from "./window/imageProtocol.js";
 import { previewApp, previewPage } from "./window/pagePreview.js";
 import { handlePageScheme } from "./window/pageProtocol.js";
+import { watchPressesElsewhere } from "./window/pressesElsewhere.js";
 import { handleRendererScheme, registerRendererScheme, RENDERER_ORIGIN } from "./window/rendererProtocol.js";
 
 registerRendererScheme();
@@ -90,6 +91,8 @@ const preloadPath = resolve(distDirectory, "preload", "index.cjs");
 const hostPath = resolve(distDirectory, "host", "index.cjs");
 /** macOS notifications (native/notify.mm), compiled into dist by `build.ts`. */
 const notifyAddonPath = resolve(distDirectory, "native", "notify.node");
+/** Presses outside oren (native/presses.mm), likewise. */
+const pressesAddonPath = resolve(distDirectory, "native", "presses.node");
 /** What the pet sees of the desktop (pet-engine's native/desktop.mm), likewise. */
 const desktopAddonPath = resolve(distDirectory, "native", "desktop.node");
 const earsAddonPath = resolve(distDirectory, "native", "ears.node");
@@ -353,6 +356,8 @@ app.whenReady().then(() => {
   // Files copied in Finder / Explorer, so a paste can put their paths in.
   ipcMain.handle("loop:clipboard.filePaths", () => clipboardFilePaths());
   ipcMain.handle("loop:drop.fetchImage", (_event, url: string) => fetchDroppedImage(url));
+
+  watchPressesElsewhere(pressesAddonPath, () => mainWindow.forward("loop:window.pressElsewhere", null));
 
   connectOnboarding({ onboarding, mainWindow, store });
 
