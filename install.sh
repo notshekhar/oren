@@ -2,6 +2,9 @@
 # oren installer — the desktop app for Claude Code, Codex and any ACP agent.
 #   curl -fsSL https://raw.githubusercontent.com/notshekhar/oren/main/install.sh | bash
 #
+# The first install opens oren. An update restarts it if it is running, and
+# leaves it closed if it is not.
+#
 # Layout after install:
 #   macOS   /Applications/oren.app              (or ~/Applications if not writable)
 #   Linux   $OREN_DESKTOP_HOME/                 (default: ~/.local/share/oren)
@@ -31,7 +34,7 @@ while [ $# -gt 0 ]; do
   case "$1" in
     -v|--version) PIN_VERSION="${2:-}"; shift 2 ;;
     --uninstall)  UNINSTALL=1; shift ;;
-    -h|--help)    sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help)    sed -n '2,23p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) printf 'unknown flag: %s\n' "$1" >&2; exit 1 ;;
   esac
 done
@@ -172,6 +175,62 @@ resolve_latest_tag() {
 TARGET="$(detect_target)"
 OS="${TARGET%-*}"
 
+# ── Running oren ──────────────────────────────────────────────────────────
+# Seconds a running oren gets to save its chats and stop its agents.
+QUITS_WITHIN=30
+
+# The app itself, by its whole path. Chromium's own helpers carry a --type.
+running_pids() {
+  ps -U "$(id -u)" -ww -o pid=,args= | PROGRAM="$1" awk '
+    { pid = $1; sub(/^ *[0-9]+ +/, "") }
+    index($0 " ", ENVIRON["PROGRAM"] " ") == 1 && !/ --type=/ { print pid }'
+}
+
+open_app() {
+  local program="$1"
+  if [ "$OS" = "darwin" ]; then
+    open "${program%/Contents/MacOS/*}"
+  elif [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
+    nohup "$program" </dev/null >/dev/null 2>&1 &
+  fi
+}
+
+# One that does not go in time is left alone: it may be in the middle of something.
+reopen_when_gone() {
+  local program="$1" tries
+  # shellcheck disable=SC2046 # one word for each
+  kill -TERM $(running_pids "$program") 2>/dev/null
+  for ((tries = QUITS_WITHIN * 5; tries > 0; tries--)); do
+    if [ -z "$(running_pids "$program")" ]; then
+      open_app "$program"
+      return
+    fi
+    sleep 0.2
+  done
+}
+
+# In a process group of its own: in oren's own terminal this script would
+# otherwise end together with the oren it is restarting.
+restart_app() {
+  export OS QUITS_WITHIN
+  export -f running_pids open_app reopen_when_gone
+  set -m
+  nohup bash -c 'reopen_when_gone "$1"' _ "$1" </dev/null >/dev/null 2>&1 &
+  set +m
+}
+
+# After an install: `had_app` is 1 when there was an oren there before.
+open_or_restart() {
+  local program="$1" had_app="$2"
+  if [ -n "$(running_pids "$program")" ]; then
+    dim "  oren is running: restarting it as the new one"
+    restart_app "$program"
+  elif [ "$had_app" = "0" ]; then
+    dim "  opening it"
+    open_app "$program"
+  fi
+}
+
 # ── Uninstall ─────────────────────────────────────────────────────────────
 uninstall() {
   if [ "$OS" = "darwin" ]; then
@@ -268,7 +327,9 @@ install_macos() {
     dim "  /Applications not writable — installing to ~/Applications"
   fi
 
+  local had_app=0
   if [ -d "$dest/oren.app" ]; then
+    had_app=1
     rm -rf "$dest/oren.app" 2>/dev/null || sudo rm -rf "$dest/oren.app"
   fi
   cp -R "$app" "$dest/" 2>/dev/null || sudo cp -R "$app" "$dest/"
@@ -280,9 +341,12 @@ install_macos() {
 
   bold "✓ Installed $dest/oren.app"
   dim "  open it from Spotlight, or: open -a oren"
+  open_or_restart "$dest/oren.app/Contents/MacOS/oren" "$had_app"
 }
 
 install_linux() {
+  local had_app=0
+  if [ -x "$DESKTOP_HOME/oren" ]; then had_app=1; fi
   rm -rf "$DESKTOP_HOME"
   mkdir -p "$DESKTOP_HOME"
   tar -xzf "$TMP/$ASSET" -C "$DESKTOP_HOME"
@@ -323,6 +387,7 @@ EOF
     *":$BIN_DIR:"*) ;;
     *) dim "  ($BIN_DIR is not on PATH — add it to use the $LAUNCHER command)" ;;
   esac
+  open_or_restart "$DESKTOP_HOME/oren" "$had_app"
 }
 
 if [ "$OS" = "darwin" ]; then install_macos; else install_linux; fi

@@ -36,6 +36,9 @@ curl -fsSL https://raw.githubusercontent.com/notshekhar/oren/main/install.sh | b
 - Linux: installs into `~/.local/share/oren`, adds oren to your application menu,
   and links an `oren-desktop` command into `~/.local/bin`.
 
+The first time it opens oren. Run it again to update: an oren that is running is
+restarted as the new one, and a closed one stays closed.
+
 **Windows**, in PowerShell
 
 ```
